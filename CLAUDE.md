@@ -100,10 +100,7 @@ Cloudflare Pages, Direct Upload, deployed via wrangler. **`main` is staging; `pr
 ### Ship to staging (default)
 
 ```sh
-# IMPORTANT: the env-set CLOUDFLARE_API_TOKEN lacks Pages permissions for the
-# b3nd-org project. Always run wrangler with the env var unset so it falls
-# back to OAuth (`wrangler login` session).
-env -u CLOUDFLARE_API_TOKEN npx wrangler pages deploy . \
+npx wrangler pages deploy . \
   --project-name=b3nd-org --branch=main --commit-dirty=true
 ```
 
@@ -112,7 +109,7 @@ Wrangler prints the staging URL (a `*.b3nd-org.pages.dev` alias for the `main` b
 ### Promote to prod
 
 ```sh
-env -u CLOUDFLARE_API_TOKEN npx wrangler pages deploy . \
+npx wrangler pages deploy . \
   --project-name=b3nd-org --branch=production --commit-dirty=true
 ```
 
