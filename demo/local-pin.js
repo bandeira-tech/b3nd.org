@@ -3,7 +3,7 @@
 // No dependencies, no build step. It keeps outputs in localStorage and
 // answers the same four functions as a node reached over HTTP (./pin.js):
 //
-//   receive(outputs)          -> Promise<{accepted, error?}[]>
+//   receive(outputs)          -> Promise<{accepted, error?}[]>   (a null payload deletes)
 //   read(locators)            -> Promise<[locator, payload][]>
 //   observe(locators, signal) -> AsyncIterable<string[]>
 //   status()                  -> Promise<{status, ...}>
@@ -165,14 +165,20 @@ export function localPin(options = {}) {
         if (typeof uri !== "string" || uri === "") {
           throw new TypeError("Output URI must be a non-empty string");
         }
-        if (!(payload instanceof Uint8Array)) {
-          throw new TypeError("Payload must be bytes");
+        if (payload !== null && !(payload instanceof Uint8Array)) {
+          throw new TypeError("Payload must be bytes, or null to delete");
         }
       }
       return outputs.map(([uri, payload]) => {
         try {
           const area = storage();
           const key = recordKey + uri;
+          // A null payload deletes, as it does on the stores this mirrors.
+          if (payload === null) {
+            area.removeItem(key);
+            for (const hear of hubFor(area)) hear(key);
+            return { accepted: true };
+          }
           // A rewrite keeps the place the uri took when it was first written.
           let seq = parseInt(area.getItem(key) ?? "", 10);
           if (!Number.isFinite(seq)) {

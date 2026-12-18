@@ -7,7 +7,9 @@
  * so "anyone can implement a node" is a thing you can run, not a claim.
  *
  *   GET  /api/v1/status
- *   POST /api/v1/receive?u=<url-list>   body: bytes-list(4) of payloads
+ *   POST /api/v1/receive?u=<url-list>   body: bytes-list(4) of payloads, or an
+ *                                       outputs-frame when a payload is null
+ *                                       (a delete)
  *   POST /api/v1/read?u=<url-list>      response: outputs-frame
  *   POST /api/v1/observe                501 — this node does not observe
  *
@@ -34,6 +36,8 @@ const MAX_BATCH = 64;
 const MAX_URI_BYTES = 480; // KV keys cap at 512 bytes
 const MAX_LISTED = 1000;
 const TTL_SECONDS = 24 * 60 * 60;
+
+const OUTPUTS_FRAME_TYPE = "application/vnd.b3nd.outputs-frame";
 
 const te = new TextEncoder();
 const td = new TextDecoder("utf-8", { fatal: true });
@@ -105,7 +109,12 @@ function status(env) {
 }
 
 async function receive(db, uris, request) {
-  const payloads = decodeBytesList(new Uint8Array(await request.arrayBuffer()), 4);
+  const body = new Uint8Array(await request.arrayBuffer());
+  // Two body forms. The bytes-list carries bytes only. The frame carries a
+  // flag per slot, so a slot can be null: a delete.
+  const framed = (request.headers.get("content-type") ?? "").toLowerCase()
+    .startsWith(OUTPUTS_FRAME_TYPE);
+  const payloads = framed ? decodeFramedPayloads(body, uris) : decodeBytesList(body, 4);
   if (payloads.length !== uris.length) {
     throw new WireError(
       400,
@@ -124,11 +133,14 @@ async function receive(db, uris, request) {
     "INSERT INTO outputs (uri, payload, expires) VALUES (?1, ?2, ?3) " +
       "ON CONFLICT(uri) DO UPDATE SET payload = excluded.payload, expires = excluded.expires",
   );
+  const drop = db.prepare("DELETE FROM outputs WHERE uri = ?1");
   const writes = uris.flatMap((uri, i) =>
-    results[i].accepted
+    !results[i].accepted
+      ? []
+      : payloads[i] === null
+      ? [drop.bind(uri)]
       // A copy: the slot is a view into the request body.
-      ? [put.bind(uri, payloads[i].slice().buffer, now + TTL_SECONDS)]
-      : []
+      : [put.bind(uri, payloads[i].slice().buffer, now + TTL_SECONDS)]
   );
   if (writes.length > 0) {
     // One transaction: the accepted outputs of a batch are stored together
@@ -146,6 +158,7 @@ function refuse(uri, payload) {
     return `This node only accepts URIs under ${ACCEPTS.join(" or ")}`;
   }
   if (/[*?#]/.test(uri)) return "A URI cannot contain *, ? or #";
+  if (payload === null) return null; // a delete
   if (te.encode(uri).length > MAX_URI_BYTES) {
     return `URI exceeds ${MAX_URI_BYTES} bytes`;
   }
@@ -247,6 +260,40 @@ function decodeBytesList(buf, lenSize) {
     if (slots.length > 1024) throw new WireError(400, "List exceeds 1024 slots");
   }
   return slots;
+}
+
+/**
+ * A receive body in frame form: slot = flag, uri, payload. Bytes stay
+ * bytes; a zero-length JSON slot is null. This node stores bytes only, so
+ * any other JSON payload is a wire error. The frame's URIs must equal ?u=.
+ */
+function decodeFramedPayloads(buf, uris) {
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const payloads = [];
+  let off = 0;
+  while (off < buf.length) {
+    if (off + 3 > buf.length) throw new WireError(400, "Truncated slot");
+    const flag = buf[off];
+    const uriLen = view.getUint16(off + 1, false);
+    if (off + 7 + uriLen > buf.length) throw new WireError(400, "Truncated slot");
+    let uri;
+    try {
+      uri = td.decode(buf.subarray(off + 3, off + 3 + uriLen));
+    } catch {
+      throw new WireError(400, "Invalid UTF-8 in URI");
+    }
+    const len = view.getUint32(off + 3 + uriLen, false);
+    const start = off + 7 + uriLen;
+    if (start + len > buf.length) throw new WireError(400, "Truncated payload");
+    if (uri !== uris[payloads.length]) {
+      throw new WireError(400, "The frame's URIs do not match the ?u= list");
+    }
+    if (flag === 1) payloads.push(buf.subarray(start, start + len));
+    else if (flag === 0 && len === 0) payloads.push(null);
+    else throw new WireError(400, "This node stores bytes: a payload is bytes or null");
+    off = start + len;
+  }
+  return payloads;
 }
 
 function decodeUrlList(param) {

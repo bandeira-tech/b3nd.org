@@ -633,9 +633,28 @@ async function runMove() {
     if (rows.length === 0) {
       summary = `There is nothing under your prefix on ${from.name}, so nothing was copied. Add a note first.`;
     } else if (failed === 0) {
-      summary = `${plural(rows.length, "output")} copied to ${to.name}, read back from there, and equal byte for byte. ` +
-        `The app now runs on ${to.name}. The copy on ${from.name} is still there.`;
       attach(to.key);
+      // A move ends by asking the old node to remove its copy. A node
+      // answers for itself: one that cannot take a delete keeps the copy.
+      let removed = 0;
+      try {
+        for (const group of chunks(rows.map((row) => row.uri), BATCH)) {
+          const answers = await from.tapped.receive(group.map((uri) => [uri, null]));
+          const left = await from.tapped.read(group);
+          group.forEach((_, i) => {
+            if (answers[i]?.accepted && left[i]?.[1] === null) removed++;
+          });
+        }
+      } catch {
+        // refused on the wire: nothing was removed
+      }
+      const after = removed === rows.length
+        ? `The old copy on ${from.name} was then removed.`
+        : removed === 0
+        ? `${from.name} does not take a delete yet, so its copy is still there.`
+        : `${removed} of ${rows.length} were removed from ${from.name}; the rest are still there.`;
+      summary = `${plural(rows.length, "output")} copied to ${to.name}, read back from there, and equal byte for byte. ` +
+        `The app now runs on ${to.name}. ${after}`;
     } else {
       summary = `${failed} of ${plural(rows.length, "output")} did not verify on ${to.name}, so the app stays on ${from.name}. Nothing was removed.`;
       bad = true;
