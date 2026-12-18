@@ -15,8 +15,8 @@ Content: eleven rungs (capture, create, track, keep, curate, maintain, secure, b
 
 Constraints: the site's existing visual world; no build step; every claim on the page is a call the reader can run; open nodes are bounded and say so.
 
-Direction: a grid. Rungs down the side with the first at the bottom when the viewport has room, nodes across, every cell an address (`<interface>-<backend>-<env>`) or the reason it cannot run there. Cells are computed from each node's live `status()`.
+Direction: a grid. Rungs down the side with the first at the bottom when the viewport has room, the nodes across. A rung is one lesson; a cell says whether that node can run it and opens it there, or gives the reason it cannot. Cells are computed from each node's live `status()`. A name of the form `<interface>-<backend>-<env>` (`bytes-cf-d1`) belongs to a type of node and never to a lesson: any lesson runs on any node that offers what it needs. On narrow screens the grid stays a grid, one narrow column of marks per node.
 
 Memorable moment: the grid changes when a node does.
 
-Unresolved: how node statistics are gathered and shown; whether each cell gets its own hostname or stays a path; whether the first rung belongs at the bottom on short screens.
+Unresolved: how node statistics are gathered and shown; whether the first rung belongs at the bottom on short screens.

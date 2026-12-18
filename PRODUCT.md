@@ -50,8 +50,10 @@ so removal, payment and access are agreements between parties carried by
   on Durable Objects.
 - Each public node has a profile: what it runs on, what it serves, and in time
   its statistics, so a reader can see which technology suits what.
-- Interfaces live at `<interface>-<backend>-<env>.b3nd.org` and are described by
-  a manifest.
+- There is one public node per type of node. A type is named
+  `<interface>-<backend>-<env>` (`bytes-cf-d1`, `json-cf-do`), lives at that
+  name under b3nd.org, and is described by a manifest. Examples have no
+  hostnames of their own: any example can run on any node.
 - The ladder is filled in passes: the whole ladder first, thin, then one rung at
   a time.
 

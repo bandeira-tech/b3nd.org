@@ -13,23 +13,30 @@ An output is `[uri, payload]`. Payloads are bytes; an application that speaks JS
 Listing is a locator: `<prefix>/?fn=ls&format=uris` (direct children) or `?fn=find&format=uris` (everything under the prefix).
 
 ## Where things live
-Lessons are addressed as `<interface>-<backend>-<env>`: A rung of the ladder (a lesson you can run), or a transport such as http for the node itself. The id of a node below. play: open nodes anyone can write to, bounded and forgetful.
-Open one at `https://b3nd.org/learn/run/?at=<interface>-<backend>-<env>`.
-Everything a visitor writes sits under one space: a random id only they hold. Whoever has the id can read and change what is in it; there are no accounts. Every address a visitor writes has the form `<scheme>://open/b3nd-learn/<space>/<path>`.
+A name belongs to a type of node, never to a lesson. Every lesson is one page and runs on any node that offers what it needs. A node is named `<interface>-<backend>-<env>` and, when it is on the network, answers at `https://<interface>-<backend>-<env>.b3nd.org`.
+- interface: What a payload is to the node: bytes (kept as given, never read) or json.
+- backend: Who runs it: cf is Cloudflare, browser is the page you are on.
+- env: What it keeps outputs in there: d1, do (a Durable Object), local (localStorage).
+A lesson is a rung running on a node: `https://b3nd.org/learn/run/?rung=<rung id>&node=<node id>`.
+Everything a visitor writes sits under one space: a random id only they hold. Whoever has the id can read and change what is in it; there are no accounts. Every address a visitor writes has the form `<scheme>://open/learn/<space>/<path>`.
 
 ## The nodes
 Addresses change; read them from `/learn/manifest.json`, and ask each node's `GET /api/v1/status` what it serves.
 
-### This browser (`browser`)
-A node that lives in the page you are reading. Nothing leaves your device. It exists to show that an interface cannot tell a node in the tab from one across the network.
+### `bytes-browser-local` (This browser)
+A node that lives in the page you are reading. Nothing leaves your device. It exists to show that an application cannot tell a node in the tab from one across the network.
+- address: none; it runs in the page
+- payloads: bytes
 - runs on: your browser tab
 - stores in: localStorage
 - built from: one file, no b3nd package
 - source: /learn/lib/local-pin.js
 - limits: What your browser allows a site to store, usually about 5 MB.
 
-### D1 node (`d1`)
+### `bytes-cf-d1` (D1 node)
 A node written from the protocol text alone. Besides storing, it enforces behaviours by scheme: write-once, an agreed way to take an output back, and play-money payment.
+- address: https://bytes-cf-d1.b3nd.org
+- payloads: bytes
 - runs on: Cloudflare Workers
 - stores in: Cloudflare D1 (SQLite)
 - built from: written from the protocol document; one file; no b3nd package
@@ -37,8 +44,10 @@ A node written from the protocol text alone. Besides storing, it enforces behavi
 - deploy your own: https://deploy.workers.cloudflare.com/?url=https://github.com/bandeira-tech/b3nd-free/tree/chore/bump-to-current-releases/src/cloudflare-d1
 - limits: 16 KiB per output, 64 outputs per request, 5,000 outputs in all, 240 requests a minute from one address, forgotten after a day.
 
-### Durable Object node (`do`)
+### `bytes-cf-do` (Durable Object node)
 The reference packages as released, in one Durable Object, running in its open mode. A plain store: it keeps what it is given and serves observe. It enforces no behaviour beyond that.
+- address: https://bytes-cf-do.b3nd.org
+- payloads: bytes
 - runs on: Cloudflare Workers
 - stores in: Durable Object SQLite
 - built from: the b3nd reference stack: b3nd-core, b3nd-move, b3nd-save
@@ -241,12 +250,12 @@ Keep a second copy elsewhere and prove it matches.
 
 1. Copy your space to another node
 ```
-copyPrefix(thisNode, otherNode, "mutable://open/learn/<space>")   // list, read, receive, read back, compare
+copyPrefix(here, node("<another node>"), "mutable://open/learn/<space>")   // list, read, receive, read back, compare
 ```
 
 2. Prove the two copies match
 ```
-read(here, everything)  vs  read(otherNode, everything)
+read(here, everything)  vs  read(node("<another node>"), everything)
 ```
 
 ### 9. Access

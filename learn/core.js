@@ -49,12 +49,10 @@ export function wireTheme(button) {
   });
 }
 
-let MANIFEST = null;
 export async function loadManifest() {
   const res = await fetch("/learn/manifest.json", { cache: "no-cache" });
   if (!res.ok) throw new Error(`manifest.json answered ${res.status}`);
-  MANIFEST = await res.json();
-  return MANIFEST;
+  return await res.json();
 }
 
 // ── addresses ───────────────────────────────────────────────────────
@@ -80,44 +78,32 @@ export function addressesOf(node) {
   return [...(mine ? [mine.replace(/\/+$/, "")] : []), ...node.addresses];
 }
 
-export const addressName = (rung, node, env) => `${rung}-${node}-${env}`;
-
-const HOST = /^([a-z0-9]+)-([a-z0-9]+)-([a-z0-9]+)\.b3nd\.org$/;
-const onCellHost = () => HOST.test(location.hostname);
+/**
+ * Where a rung runs: one page for every rung and every node. A name such as
+ * bytes-cf-d1 is a type of node, so it goes in `node`; leave it out and the
+ * page picks a node that can run the rung.
+ */
+export const lessonHref = (rung, node) => `/learn/run/?rung=${rung}${node ? `&node=${node}` : ""}`;
+/** The same as a full URL, for links meant to be handed to someone else. */
+export const lessonUrl = (rung, node) => `${location.origin}${lessonHref(rung, node)}`;
+/** The rung and the node this page was asked for. Either may be missing. */
+export function lessonFromLocation() {
+  const asked = new URLSearchParams(location.search);
+  return { rung: asked.get("rung"), node: asked.get("node") };
+}
 
 /**
- * Where a cell of the grid lives. A cell with a hostname of its own
- * (listed under `hosts` in the manifest) is linked by it; every other cell
- * is a path on the site.
+ * The node a rung opens on when the address names none: the one this
+ * visitor used last if it can run the rung, else the first that can, nodes
+ * across the network before the one in the page.
  */
-export function cellHref(rung, node, env) {
-  const name = addressName(rung, node, env);
-  // A hostname is its own origin with its own storage, so the visitor's
-  // space id travels in the link and is adopted on arrival (see spaceId).
-  if ((MANIFEST?.hosts ?? []).includes(name)) return `https://${name}.b3nd.org/#me=${spaceId()}`;
-  if (onCellHost()) return `${MANIFEST?.site ?? "https://b3nd.org"}/learn/run/?at=${name}#me=${spaceId()}`;
-  return `/learn/run/?at=${name}`;
+export function pickNode(rung, probes) {
+  const able = probes.filter((p) => compat(rung, p).ok);
+  const last = store("localStorage")?.getItem("b3nd-learn.node");
+  return able.find((p) => p.node.id === last) ??
+    able.find((p) => p.node.transport !== "in-process") ?? able[0] ?? probes[0];
 }
-/**
- * The same as a full URL with nothing after it, for links meant to be handed
- * to someone else: their own space id must not travel with it.
- */
-export function cellUrl(rung, node, env) {
-  const url = new URL(cellHref(rung, node, env), location.origin);
-  url.hash = "";
-  return url.href;
-}
-/** The ladder itself, from wherever this page is served. */
-export const homeHref = () =>
-  onCellHost() ? `${MANIFEST?.site ?? "https://b3nd.org"}/learn/#me=${spaceId()}` : "/learn/";
-
-/** `<interface>-<backend>-<env>`: from `?at=` when given, else from the hostname. */
-export function addressFromLocation() {
-  const host = location.hostname.match(HOST);
-  const at = new URLSearchParams(location.search).get("at") ?? (host ? host.slice(1).join("-") : null);
-  const parts = (at ?? "").split("-");
-  return parts.length === 3 ? { rung: parts[0], node: parts[1], env: parts[2] } : null;
-}
+export const rememberNode = (id) => store("localStorage")?.setItem("b3nd-learn.node", id);
 
 // ── the visitor's space ─────────────────────────────────────────────
 
@@ -133,11 +119,7 @@ export function spaceId() {
   const fromHash = location.hash.match(/space=([a-z0-9]{6,16})/);
   if (fromHash) return fromHash[1];
   const local = store("localStorage");
-  // `#me=<id>`: the visitor's own space, carried over from another
-  // hostname of this site. Kept here from now on.
-  const carried = location.hash.match(/me=([a-z0-9]{8})\b/);
-  if (carried) local?.setItem("b3nd-learn.space", carried[1]);
-  let id = carried ? carried[1] : local?.getItem("b3nd-learn.space");
+  let id = local?.getItem("b3nd-learn.space");
   if (!id || !/^[a-z0-9]{8}$/.test(id)) {
     id = newId();
     local?.setItem("b3nd-learn.space", id);
@@ -161,7 +143,7 @@ export const pinAt = (address) => httpPin(address, { fetch: patientFetch });
  * healthy, unhealthy, unreachable, none (no address in the manifest yet).
  */
 export async function probe(node) {
-  if (node.interface === "in-process") {
+  if (node.transport === "in-process") {
     const pin = localPin({ namespace: "b3nd-learn" });
     const started = performance.now();
     const status = await pin.status();
@@ -221,7 +203,7 @@ export function compat(rung, probed) {
   if (health === "none") return { ok: false, why: "this node is not deployed yet" };
   if (health !== "healthy") return { ok: false, why: "this node is not answering" };
   const needs = rung.needs ?? {};
-  if (needs.network && node.interface === "in-process") {
+  if (needs.network && node.transport === "in-process") {
     return { ok: false, why: "it lives in this browser only" };
   }
   for (const scheme of needs.schemes ?? []) {

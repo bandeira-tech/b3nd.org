@@ -1,72 +1,87 @@
 {
   "version": 1,
   "updated": "2026-12-18",
-  "about": "What b3nd.org/learn is made of: the nodes, the rungs of the ladder, and how the address of each lesson is formed. People read the pages; agents can read this file and learn.md, then call the nodes directly.",
+  "about": "What b3nd.org/learn is made of: the nodes, the rungs of the ladder, and how each is addressed. People read the pages; agents can read this file and learn.md, then call the nodes directly.",
   "naming": {
+    "about": "A name belongs to a type of node, never to a lesson. Every lesson is one page and runs on any node that offers what it needs.",
     "pattern": "<interface>-<backend>-<env>",
     "host": "<interface>-<backend>-<env>.b3nd.org",
-    "path": "/learn/run/?at=<interface>-<backend>-<env>",
-    "interface": "A rung of the ladder (a lesson you can run), or a transport such as http for the node itself.",
-    "backend": "The id of a node below.",
-    "env": "play: open nodes anyone can write to, bounded and forgetful.",
-    "hosts": "Cells listed under `hosts` answer at their own hostname. The others are paths on the site."
+    "interface": "What a payload is to the node: bytes (kept as given, never read) or json.",
+    "backend": "Who runs it: cf is Cloudflare, browser is the page you are on.",
+    "env": "What it keeps outputs in there: d1, do (a Durable Object), local (localStorage).",
+    "lesson": "/learn/run/?rung=<rung id>&node=<node id>"
   },
-  "env": "play",
   "space": {
     "about": "Everything a visitor writes sits under one space: a random id only they hold. Whoever has the id can read and change what is in it; there are no accounts.",
-    "uri": "<scheme>://open/b3nd-learn/<space>/<path>"
+    "uri": "<scheme>://open/learn/<space>/<path>"
   },
   "nodes": [
     {
-      "id": "browser",
-      "interface": "in-process",
+      "id": "bytes-browser-local",
+      "parts": {
+        "interface": "bytes",
+        "backend": "browser",
+        "env": "local"
+      },
+      "transport": "in-process",
+      "payloads": "bytes",
       "name": "This browser",
       "runtime": "your browser tab",
       "store": "localStorage",
       "implementation": "one file, no b3nd package",
       "source": "/learn/lib/local-pin.js",
       "addresses": [],
-      "about": "A node that lives in the page you are reading. Nothing leaves your device. It exists to show that an interface cannot tell a node in the tab from one across the network.",
+      "about": "A node that lives in the page you are reading. Nothing leaves your device. It exists to show that an application cannot tell a node in the tab from one across the network.",
       "limits": "What your browser allows a site to store, usually about 5 MB.",
       "deploy": null,
       "conformance": null,
       "the": "this browser"
     },
     {
-      "id": "d1",
-      "interface": "http",
+      "id": "bytes-cf-d1",
+      "parts": {
+        "interface": "bytes",
+        "backend": "cf",
+        "env": "d1"
+      },
+      "transport": "http",
+      "payloads": "bytes",
       "name": "D1 node",
       "runtime": "Cloudflare Workers",
       "store": "Cloudflare D1 (SQLite)",
       "implementation": "written from the protocol document; one file; no b3nd package",
       "source": "https://github.com/bandeira-tech/b3nd-free/tree/chore/bump-to-current-releases/src/cloudflare-d1",
       "addresses": [
-        "https://http-d1-play.b3nd.org"
+        "https://bytes-cf-d1.b3nd.org"
       ],
       "about": "A node written from the protocol text alone. Besides storing, it enforces behaviours by scheme: write-once, an agreed way to take an output back, and play-money payment.",
       "limits": "16 KiB per output, 64 outputs per request, 5,000 outputs in all, 240 requests a minute from one address, forgotten after a day.",
       "deploy": "https://deploy.workers.cloudflare.com/?url=https://github.com/bandeira-tech/b3nd-free/tree/chore/bump-to-current-releases/src/cloudflare-d1",
-      "conformance": "2026-12-18, black-box runner from b3nd-move against this address: required checks 11 of 11 (observe is not served and was skipped), listing checks 4 of 4.",
-      "the": "the D1 node",
-      "host": "http-d1-play.b3nd.org"
+      "conformance": "2026-12-18, black-box runner from b3nd-move against this node: required checks 11 of 11 (observe is not served and was skipped), listing checks 4 of 4.",
+      "the": "the D1 node"
     },
     {
-      "id": "do",
-      "interface": "http",
+      "id": "bytes-cf-do",
+      "parts": {
+        "interface": "bytes",
+        "backend": "cf",
+        "env": "do"
+      },
+      "transport": "http",
+      "payloads": "bytes",
       "name": "Durable Object node",
       "runtime": "Cloudflare Workers",
       "store": "Durable Object SQLite",
       "implementation": "the b3nd reference stack: b3nd-core, b3nd-move, b3nd-save",
       "source": "https://github.com/bandeira-tech/b3nd-free/tree/chore/bump-to-current-releases/src/cloudflare",
       "addresses": [
-        "https://http-do-play.b3nd.org"
+        "https://bytes-cf-do.b3nd.org"
       ],
       "about": "The reference packages as released, in one Durable Object, running in its open mode. A plain store: it keeps what it is given and serves observe. It enforces no behaviour beyond that.",
       "limits": "16 KiB per output, 64 outputs per request, 5,000 outputs in all, 240 requests a minute from one address, forgotten a day after the last write. A listing fails when its prefix is 50 bytes or longer; that is fixed in b3nd-save and not yet released.",
       "deploy": "https://deploy.workers.cloudflare.com/?url=https://github.com/bandeira-tech/b3nd-free/tree/chore/bump-to-current-releases/src/cloudflare",
-      "conformance": "2026-12-18, black-box runner from b3nd-move against this address: required checks 12 of 12, listing checks 4 of 4. The first run minutes after it was deployed failed three checks; five later runs passed and it has not repeated.",
-      "the": "the Durable Object node",
-      "host": "http-do-play.b3nd.org"
+      "conformance": "2026-12-18, black-box runner from b3nd-move against this node: required checks 12 of 12, listing checks 4 of 4. The first run minutes after it was deployed failed three checks; five later runs passed and it has not repeated.",
+      "the": "the Durable Object node"
     }
   ],
   "rungs": [
@@ -206,28 +221,5 @@
       }
     }
   ],
-  "site": "https://b3nd.org",
-  "hosts": [
-    "capture-d1-play",
-    "create-d1-play",
-    "track-d1-play",
-    "keep-d1-play",
-    "curate-d1-play",
-    "maintain-d1-play",
-    "secure-d1-play",
-    "backup-d1-play",
-    "access-d1-play",
-    "share-d1-play",
-    "monetize-d1-play",
-    "capture-do-play",
-    "create-do-play",
-    "track-do-play",
-    "keep-do-play",
-    "curate-do-play",
-    "maintain-do-play",
-    "secure-do-play",
-    "backup-do-play",
-    "access-do-play",
-    "share-do-play"
-  ]
+  "site": "https://b3nd.org"
 }
