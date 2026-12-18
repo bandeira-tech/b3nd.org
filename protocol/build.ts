@@ -3,7 +3,7 @@
  *
  *   deno run -A protocol/build.ts \
  *     ../b3nd-core/docs/protocol.md ../b3nd-move/docs/http-binding.md \
- *     ../b3nd-move/docs/mcp-notes.md
+ *     ../b3nd-move/docs/build-an-app.md ../b3nd-move/docs/mcp-notes.md
  *
  * The site has no build step. This is an authoring script: run it when
  * the markdown changes and commit the HTML it writes. The markdown in
@@ -11,7 +11,7 @@
  */
 import { marked } from "npm:marked@12";
 
-const [protocolPath, bindingPath, mcpPath] = Deno.args;
+const [protocolPath, bindingPath, ...more] = Deno.args;
 if (!protocolPath || !bindingPath) {
   console.error("usage: build.ts <protocol.md> <http-binding.md>");
   Deno.exit(2);
@@ -51,7 +51,10 @@ function render(path: string, id: string): Part {
 }
 
 const parts = [render(protocolPath, "protocol"), render(bindingPath, "http")];
-if (mcpPath) parts.push(render(mcpPath, "mcp"));
+for (const path of more) {
+  // An id from the file name: build-an-app.md → build-an-app
+  parts.push(render(path, path.split("/").pop()!.replace(/\.md$/, "")));
+}
 const nav = parts.map((p) =>
   `<p class="toc-part"><a href="#${p.id}">${p.title}</a></p><ol>` +
   p.toc.map((t) => `<li><a href="#${t.id}">${t.text}</a></li>`).join("") +

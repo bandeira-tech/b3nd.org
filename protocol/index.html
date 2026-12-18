@@ -95,7 +95,7 @@ footer{max-width:1120px;margin:0 auto;padding:28px clamp(16px,4vw,40px) 64px;bor
   <button type="button" id="mode" aria-label="Switch between light and dark">light / dark</button>
 </header>
 <div class="wrap">
-  <nav class="toc" aria-label="Contents"><p class="toc-part"><a href="#protocol">The b3nd protocol — draft 0</a></p><ol><li><a href="#protocol-1-two-shapes">1. Two shapes</a></li><li><a href="#protocol-2-the-operations">2. The operations</a></li><li><a href="#protocol-3-uris-and-locators">3. URIs and locators</a></li><li><a href="#protocol-4-errors">4. Errors</a></li><li><a href="#protocol-5-composition">5. Composition</a></li><li><a href="#protocol-6-what-the-protocol-does-not-define">6. What the protocol does not define</a></li><li><a href="#protocol-7-bindings">7. Bindings</a></li><li><a href="#protocol-8-open-in-draft-0">8. Open in draft 0</a></li></ol><p class="toc-part"><a href="#http">The b3nd HTTP binding — draft 0</a></p><ol><li><a href="#http-1-shape">1. Shape</a></li><li><a href="#http-2-two-framings">2. Two framings</a></li><li><a href="#http-3-status">3. status</a></li><li><a href="#http-4-receive">4. receive</a></li><li><a href="#http-5-read">5. read</a></li><li><a href="#http-6-observe">6. observe</a></li><li><a href="#http-7-errors">7. Errors</a></li><li><a href="#http-8-what-the-binding-leaves-to-others">8. What the binding leaves to others</a></li><li><a href="#http-9-known-gaps">9. Known gaps</a></li><li><a href="#http-10-checking-a-node">10. Checking a node</a></li></ol><p class="toc-part"><a href="#mcp">Reaching a node over MCP — what happens today</a></p><ol><li><a href="#mcp-what-an-assistant-gets">What an assistant gets</a></li><li><a href="#mcp-two-gaps-against-a-standard-bytes-node">Two gaps against a standard bytes node</a></li><li><a href="#mcp-a-rig-that-closes-both-with-the-released-packages">A rig that closes both, with the released packages</a></li><li><a href="#mcp-what-the-transport-now-offers-unreleased">What the transport now offers (unreleased)</a></li><li><a href="#mcp-still-open">Still open</a></li></ol></nav>
+  <nav class="toc" aria-label="Contents"><p class="toc-part"><a href="#protocol">The b3nd protocol — draft 0</a></p><ol><li><a href="#protocol-1-two-shapes">1. Two shapes</a></li><li><a href="#protocol-2-the-operations">2. The operations</a></li><li><a href="#protocol-3-uris-and-locators">3. URIs and locators</a></li><li><a href="#protocol-4-errors">4. Errors</a></li><li><a href="#protocol-5-composition">5. Composition</a></li><li><a href="#protocol-6-what-the-protocol-does-not-define">6. What the protocol does not define</a></li><li><a href="#protocol-7-bindings">7. Bindings</a></li><li><a href="#protocol-8-open-in-draft-0">8. Open in draft 0</a></li></ol><p class="toc-part"><a href="#http">The b3nd HTTP binding — draft 0</a></p><ol><li><a href="#http-1-shape">1. Shape</a></li><li><a href="#http-2-two-framings">2. Two framings</a></li><li><a href="#http-3-status">3. status</a></li><li><a href="#http-4-receive">4. receive</a></li><li><a href="#http-5-read">5. read</a></li><li><a href="#http-6-observe">6. observe</a></li><li><a href="#http-7-errors">7. Errors</a></li><li><a href="#http-8-what-the-binding-leaves-to-others">8. What the binding leaves to others</a></li><li><a href="#http-9-known-gaps">9. Known gaps</a></li><li><a href="#http-10-checking-a-node">10. Checking a node</a></li></ol><p class="toc-part"><a href="#build-an-app">Building an app on a node</a></p><ol><li><a href="#build-an-app-the-recipe">The recipe</a></li><li><a href="#build-an-app-with-pin-js">With pin.js</a></li><li><a href="#build-an-app-handing-this-to-a-coding-agent">Handing this to a coding agent</a></li><li><a href="#build-an-app-what-an-app-built-this-way-does-not-have-yet">What an app built this way does not have yet</a></li></ol><p class="toc-part"><a href="#mcp-notes">Reaching a node over MCP — what happens today</a></p><ol><li><a href="#mcp-notes-what-an-assistant-gets">What an assistant gets</a></li><li><a href="#mcp-notes-two-gaps-against-a-standard-bytes-node">Two gaps against a standard bytes node</a></li><li><a href="#mcp-notes-a-rig-that-closes-both-with-the-released-packages">A rig that closes both, with the released packages</a></li><li><a href="#mcp-notes-what-the-transport-now-offers-unreleased">What the transport now offers (unreleased)</a></li><li><a href="#mcp-notes-still-open">Still open</a></li></ol></nav>
   <main>
     <div class="lede">
       <p><strong>Two shapes and four operations.</strong> An output is <code>[uri, payload]</code>. A node is anything that answers <code>receive</code>, <code>read</code>, <code>observe</code> and <code>status</code>. This page is everything two independent implementations have to agree on.</p>
@@ -636,8 +636,8 @@ package also ships <code>httpNdjson</code>. The codec is the operator&#39;s choi
 client has to be told which one a node speaks.</p>
 <h2 id="http-9-known-gaps"><a href="#http-9-known-gaps">9. Known gaps</a></h2>
 <p>Observed against <code>b3nd-core</code> 0.26.1, <code>b3nd-move</code> 0.21.0 and <code>b3nd-save</code> 0.14.0
-on 2026-12-18. Each is checked by the conformance runner, which reports it as a
-gap, not a failure.</p>
+on 2026-12-18. The conformance runner checks the ones it can see from outside
+(1, 2, 3, 4, 6, 9, 11 and 12) and reports each as a gap, not a failure.</p>
 <ol>
 <li><strong>A released node does not say which codec or version it speaks.</strong> <code>status()</code>
 in <code>b3nd-move</code> 0.21.0 carries neither. From the next release <code>httpApi</code> adds
@@ -653,7 +653,8 @@ without <code>format=uris</code> return outputs nested inside one JSON slot, and
 nested byte payload arrives as an index-keyed object (<code>{&quot;0&quot;:123,&quot;1&quot;:34,…}</code>).
 Use <code>format=uris</code> and read each URI.</li>
 <li><strong><code>fn=count</code> is advertised but answers nothing</strong> through the bytes mapper:
-the result is a miss in process and <code>null</code> on the wire.</li>
+the result is a miss in process and <code>null</code> on the wire. Fixed for the next
+<code>b3nd-save</code> release.</li>
 <li><strong>A miss is <code>undefined</code> in process and <code>null</code> on the wire.</strong> Both mean
 absent; a caller comparing strictly sees a difference between the two
 surfaces.</li>
@@ -664,7 +665,8 @@ caller caused them. From the next releases a node marks such an error with
 its connections have, so a write a store then refuses still reads as
 accepted. From the next release an operator can choose <code>ack: &quot;settled&quot;</code>
 (section 4) on the HTTP transport. The default is unchanged, a caller cannot
-tell from the node which one it got, and a batch is not applied as a whole.</li>
+tell from the node which one it got, and nothing says whether a batch is
+applied as a whole.</li>
 <li><strong>The reference client blurs the two error channels on <code>receive</code>.</strong> On a
 non-2xx answer <code>HttpClient</code> returns <code>accepted: false</code> for every output
 instead of throwing, so a wire failure reads as a refusal.</li>
@@ -681,19 +683,99 @@ the memory store lists the direct children and the SQLite store answers
 <li><strong>Listings fail on Durable Object SQLite once the prefix reaches about 50
 bytes.</strong> That platform caps the length of a <code>LIKE</code> pattern, and the SQLite
 store lists with one, so <code>ls</code>, <code>find</code> and <code>count</code> answer <code>500</code> (&quot;LIKE or
-GLOB pattern too complex&quot;) for ordinary prefixes on the Cloudflare image.</li>
+GLOB pattern too complex&quot;) for ordinary prefixes on the Cloudflare image.
+Observed under <code>wrangler dev</code>.</li>
 </ol>
 <h2 id="http-10-checking-a-node"><a href="#http-10-checking-a-node">10. Checking a node</a></h2>
 <pre><code>deno run --allow-net conformance/run.ts http://127.0.0.1:9942
 </code></pre>
 <p>See <code>conformance/README.md</code>.</p>
 </article>
-<article id="mcp"><h1>Reaching a node over MCP — what happens today</h1><p><strong>Status:</strong> observations, 2026-12-18. Not a specification. The HTTP binding is
+<article id="build-an-app"><h1>Building an app on a node</h1><p><strong>Status:</strong> a recipe, 2026-12-18. It is what three independent builds converged
+on: the demo on b3nd.org and two apps written by coding agents that were given
+only <code>http-binding.md</code>, the protocol document and
+<code>conformance/pin.js</code>.</p>
+<p>An app built this way has no backend of its own. It is a page, plus a node
+address the person can change.</p>
+<h2 id="build-an-app-the-recipe"><a href="#build-an-app-the-recipe">The recipe</a></h2>
+<ol>
+<li><strong>Ask the node what it serves.</strong> Read <code>status()</code> once at start. Match the URI
+prefix you plan to use against <code>resources.receive</code> and <code>resources.read</code> as
+patterns, and stop with a clear message if it is not covered. Whether
+<code>resources.observe</code> lists anything decides step 5.</li>
+<li><strong>Give each person their own prefix.</strong> Generate a random id once, keep it in
+the browser, and put everything under <code>&lt;something the node accepts&gt;/&lt;id&gt;/</code>.
+On a node that takes anyone&#39;s writes this is what keeps two people apart. It
+is not access control: anyone who knows the prefix can read and write it.</li>
+<li><strong>Store one output per item.</strong> Encode each item to bytes once (JSON is fine)
+and write it at <code>&lt;prefix&gt;/&lt;name&gt;</code>. Name items so that sorting gives the order
+you want, for example a zero-padded timestamp and a random suffix. Do not
+keep the whole list in one output: two tabs adding at once lose a write.</li>
+<li><strong>Load in two steps.</strong> Read <code>&lt;prefix&gt;/?fn=ls&amp;format=uris</code> (with the trailing
+slash), then read the URIs it returns, a few dozen per call. Never rely on a
+full-format listing over HTTP.</li>
+<li><strong>Stay current.</strong> If the node serves <code>observe</code>, subscribe to <code>&lt;prefix&gt;/*</code> and
+re-read the URIs each frame names. Keep one subscription per browser, not one
+per tab: a browser allows about six connections to a host. If the node does
+not serve <code>observe</code>, read again after your own writes and poll.</li>
+<li><strong>Read back what matters.</strong> <code>accepted: true</code> is the node&#39;s word that it took
+the output. When losing it would hurt, read the URI back.</li>
+<li><strong>Let the person leave.</strong> Moving is: list everything under the prefix, read
+it, hand it to another node, read it back and compare, then ask the old node
+to remove it. <code>conformance/move.js</code> is that, in
+about a hundred lines.</li>
+</ol>
+<h2 id="build-an-app-with-pin-js"><a href="#build-an-app-with-pin-js">With <code>pin.js</code></a></h2>
+<pre><code class="language-js">import { fromBytes, httpPin, toBytes } from &quot;./pin.js&quot;;
+
+const node = httpPin(&quot;http://127.0.0.1:9942&quot;);
+const prefix = &quot;mutable://open/my-app/&quot; + mySpaceId;
+
+// write
+const uri = `${prefix}/notes/${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+const [answer] = await node.receive([[uri, toBytes({ text: &quot;hi&quot; })]]);
+if (!answer.accepted) throw new Error(answer.error);
+
+// load
+const [[, uris]] = await node.read([`${prefix}/notes/?fn=ls&amp;format=uris`]);
+const notes = (await node.read(uris.sort()))
+  .map(([uri, payload]) =&gt; ({ uri, ...fromBytes(payload) }));
+
+// stay current
+const stop = new AbortController();
+for await (const changed of node.observe([`${prefix}/notes/*`], stop.signal)) {
+  // re-read `changed`
+}
+</code></pre>
+<p><code>pin.js</code> is an ES module with no dependencies. Copy it beside your page.</p>
+<h2 id="build-an-app-handing-this-to-a-coding-agent"><a href="#build-an-app-handing-this-to-a-coding-agent">Handing this to a coding agent</a></h2>
+<p>Give it the two documents and <code>pin.js</code>, and say what you want. This is the
+instruction both agent builds started from, in short:</p>
+<blockquote>
+<p>Build a small shared notes app as a single web page. It must have no backend
+of its own: it stores and reads its notes through a b3nd node at
+<code>&lt;node address&gt;</code>. Work only from <code>protocol.md</code>, <code>http-binding.md</code> and
+<code>pin.js</code>, which you may copy into the project. Find out from the node itself
+which prefixes it accepts. Verify it works by adding two notes through the
+app&#39;s own code and reading them back with a fresh client.</p>
+</blockquote>
+<p>Both runs reached a working app in eight tool calls.</p>
+<h2 id="build-an-app-what-an-app-built-this-way-does-not-have-yet"><a href="#build-an-app-what-an-app-built-this-way-does-not-have-yet">What an app built this way does not have yet</a></h2>
+<ul>
+<li><strong>Privacy.</strong> A node that accepts anyone&#39;s writes lets anyone read them.
+Signing, encryption and access rules live above this layer, in <code>b3nd-canon</code>,
+and are not covered by this recipe.</li>
+<li><strong>A guaranteed delete.</strong> A node on the released packages cannot be sent one
+over HTTP (binding document, section 9, gap 2).</li>
+<li><strong>History.</strong> An observer that was away does not learn what it missed.</li>
+</ul>
+</article>
+<article id="mcp-notes"><h1>Reaching a node over MCP — what happens today</h1><p><strong>Status:</strong> observations, 2026-12-18. Not a specification. The HTTP binding is
 written down in <code>http-binding.md</code>; the MCP transport is not
 yet, and this page records how it behaves so the gaps are known before it is.</p>
 <p>Observed with <code>bnd</code> 0.5.1 (<code>b3nd-move</code> MCP transport, <code>mcpTextJsonStringify</code>
 codec), driven by a plain MCP client over stdio.</p>
-<h2 id="mcp-what-an-assistant-gets"><a href="#mcp-what-an-assistant-gets">What an assistant gets</a></h2>
+<h2 id="mcp-notes-what-an-assistant-gets"><a href="#mcp-notes-what-an-assistant-gets">What an assistant gets</a></h2>
 <p><code>bnd node --rig &lt;rig&gt; --mcp</code> turns any rig into an MCP server named <code>bnd</code> with
 three tools:</p>
 <div class="table"><table>
@@ -721,7 +803,7 @@ three tools:</p>
 </tr>
 </tbody></table></div>
 <p>There is no tool for <code>observe</code>. A rig&#39;s programs are listed as MCP resources.</p>
-<h2 id="mcp-two-gaps-against-a-standard-bytes-node"><a href="#mcp-two-gaps-against-a-standard-bytes-node">Two gaps against a standard bytes node</a></h2>
+<h2 id="mcp-notes-two-gaps-against-a-standard-bytes-node"><a href="#mcp-notes-two-gaps-against-a-standard-bytes-node">Two gaps against a standard bytes node</a></h2>
 <p>Every <code>b3nd-free</code> image, and <code>conformance/node.rig.ts</code>, is a bytes node: it
 stores each payload as opaque bytes. Assistants speak JSON. Today the two do not
 meet.</p>
@@ -739,7 +821,7 @@ lost because the rig acknowledges before its connections have answered.</li>
 <p>The second is the false acknowledgement described in the protocol document,
 section 8, item 2, showing up in the most ordinary composition there is: an
 assistant writing a note.</p>
-<h2 id="mcp-a-rig-that-closes-both-with-the-released-packages"><a href="#mcp-a-rig-that-closes-both-with-the-released-packages">A rig that closes both, with the released packages</a></h2>
+<h2 id="mcp-notes-a-rig-that-closes-both-with-the-released-packages"><a href="#mcp-notes-a-rig-that-closes-both-with-the-released-packages">A rig that closes both, with the released packages</a></h2>
 <p><code>conformance/assistant.rig.ts</code> is a client of
 a node that is already running. It encodes a JSON value to bytes once on the way
 in, decodes bytes that hold JSON on the way out, and returns other bytes as
@@ -762,7 +844,7 @@ in, decodes bytes that hold JSON on the way out, and returns other bytes as
 the binding document: an assistant wrote a note, read it back as JSON, listed
 the prefix, read a note another client had written, and got the node&#39;s own
 refusal for a URI the node does not accept.</p>
-<h2 id="mcp-what-the-transport-now-offers-unreleased"><a href="#mcp-what-the-transport-now-offers-unreleased">What the transport now offers (unreleased)</a></h2>
+<h2 id="mcp-notes-what-the-transport-now-offers-unreleased"><a href="#mcp-notes-what-the-transport-now-offers-unreleased">What the transport now offers (unreleased)</a></h2>
 <p>Both gaps have an answer on this branch, for operators who build their own MCP
 server from this package. <code>bnd</code> does not use them yet: it pins the released
 <code>b3nd-move</code>.</p>
@@ -780,7 +862,7 @@ answers once every connection has answered, so <code>accepted: true</code> means
 <p><code>src/mcp/http/assistant.test.ts</code> runs an assistant against a bytes node three
 ways: the released behaviour (told accepted, nothing stored), <code>ack: &quot;settled&quot;</code>
 alone (told the truth), and both together (writes and reads as JSON).</p>
-<h2 id="mcp-still-open"><a href="#mcp-still-open">Still open</a></h2>
+<h2 id="mcp-notes-still-open"><a href="#mcp-notes-still-open">Still open</a></h2>
 <ul>
 <li>No tool for <code>observe</code>: an assistant polls.</li>
 <li><code>bnd node --mcp</code> needs a way to choose the codec and the acknowledgement.</li>
