@@ -22,13 +22,14 @@
     } catch { /* storage blocked: follow the system setting */ }
   })();
 </script>
-<link rel="stylesheet" href="/learn/a/b350806133/learn.css">
+<link rel="stylesheet" href="/learn/a/58ecc34fc5/learn.css">
 </head>
 <body>
 <!--
-  One rung of the ladder, as a document whose steps run against a node.
-  /learn/run/?rung=<rung>&node=<node>. The rung is the lesson; the node is
-  a choice the reader can change at the top of the page.
+  One rung of the ladder, as a document whose steps you run:
+  /learn/run/?rung=<rung>. No node is named in the document. What the steps
+  read and write passes through the rig beside it, which shows the calls
+  and the node they go to, and is where that node is changed.
 -->
 <header class="top">
   <div class="top-in">
@@ -38,13 +39,14 @@
   </div>
 </header>
 
-<main class="page" id="main">
+<main class="page shell" id="main">
+ <div class="main">
   <h1 id="title">Opening.</h1>
-  <nav class="on-node" id="nodes" aria-label="The node this runs on"></nav>
-  <p class="where" id="where"></p>
   <div id="body"></div>
+ </div>
+ <aside class="rig" id="rig" aria-label="The rig: where this page's data goes"></aside>
 </main>
 
-<script type="module" src="/learn/a/b350806133/run.js"></script>
+<script type="module" src="/learn/a/58ecc34fc5/run.js"></script>
 </body>
 </html>

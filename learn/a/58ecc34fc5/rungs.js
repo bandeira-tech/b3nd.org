@@ -1,12 +1,14 @@
 // rungs.js: the ladder, as documents you can run.
 //
 // Each rung is a short text and a few steps. A step shows the call it is
-// about to make and then makes it against the node the visitor chose. A step
+// about to make and then makes it through the rig, against whichever node
+// the rig is connected to. A step
 // gets a context:
 //
 //   ctx.node      the node (receive, read), with every call shown in the log
 //   ctx.status    what the node said about itself
 //   ctx.meta      the node's entry in manifest.json
+//   ctx.ref       its id there, or null for a node at an address the visitor gave
 //   ctx.space     the visitor's space id
 //   ctx.memo      small notes kept between steps (addresses just written)
 //   ctx.value     what the visitor typed into the step's field, if it has one
@@ -44,6 +46,13 @@ async function aMoment(ctx) {
   ctx.memo.moment = uri;
   return uri;
 }
+
+/**
+ * A link that opens a space on the node the rig is connected to. Only the
+ * manifest's nodes can be named in a link: a page never connects to an
+ * address because a link said so.
+ */
+const sameSpaceLink = (ctx, space) => ctx.ref ? `${lessonUrl("access", ctx.ref)}#space=${space}` : null;
 
 /** How this node and its callers agreed to take an output back, if at all. */
 function retraction(ctx) {
@@ -537,12 +546,14 @@ export const RUNGS = {
         code: (ctx) => `${ctx.address}  +  ${B(ctx)}/`,
         async run(ctx) {
           await aMoment(ctx);
-          const link = `${lessonUrl("access", ctx.meta.id)}#space=${ctx.space}`;
+          const link = sameSpaceLink(ctx, ctx.space);
           return {
             ok: true,
             summary: "Whoever has these two strings can read and change the space. Treat the id like a password; on this open node it is all there is.",
             rows: [["node", ctx.address], ["space", `${B(ctx)}/`]],
-            show: el("p", {}, "Open the same space elsewhere: ", el("a", { href: link, text: link })),
+            show: link
+              ? el("p", {}, "Open the same space elsewhere: ", el("a", { href: link, text: link }))
+              : el("p", { text: "To open it elsewhere, connect a rig to the node address above and add #space= and the id to the page address." }),
           };
         },
       },
@@ -599,11 +610,13 @@ export const RUNGS = {
           const outputs = held.filter(([, p]) => p instanceof Uint8Array).map(([uri, p]) => [uri.replace(`/${ctx.space}/`, `/${share}/`), p]);
           const results = await ctx.node.receive(outputs);
           ctx.memo.share = share;
-          const link = `${lessonUrl("access", ctx.meta.id)}#space=${share}`;
+          const link = sameSpaceLink(ctx, share);
           return {
             ...answer(results, `${plural(outputs.length, "output")} copied to a share space.`),
             rows: outputs.map(([u]) => ["", u.replace(/^mutable:\/\/open\/learn\//, "")]),
-            show: el("p", {}, "The link to give out: ", el("a", { href: link, text: link })),
+            show: link
+              ? el("p", {}, "The link to give out: ", el("a", { href: link, text: link }))
+              : el("p", { text: `Give out the node address and the id ${share}. A reader connects a rig to that address and adds #space=${share} to the page address.` }),
           };
         },
       },

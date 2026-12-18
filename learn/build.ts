@@ -22,6 +22,7 @@ const ctx = {
   memo: {},
   address: "<node address>",
   meta: { id: "<node>", transport: "http", name: "node" },
+  ref: "<node>",
   status: { details: { templates: {}, retract: { scheme: "retract" } }, resources: { receive: ["**"] } },
   others: [{ meta: { id: "<another node>", name: "another node" } }],
   serves: () => true,
@@ -45,7 +46,7 @@ say(
   "## Where things live",
   `${manifest.naming.about} A node is named \`${manifest.naming.pattern}\` and, when it is on the network, answers at \`https://${manifest.naming.host}\`.`,
   `- interface: ${manifest.naming.interface}\n- backend: ${manifest.naming.backend}\n- env: ${manifest.naming.env}`,
-  `A lesson is a rung running on a node: \`https://b3nd.org${manifest.naming.lesson}\`.`,
+  `A lesson is a rung: \`https://b3nd.org${manifest.naming.lesson}\`. ${manifest.rig.about} It starts connected to \`${manifest.rig.starts}\`. ${manifest.rig.open}`,
   `${manifest.space.about} Every address a visitor writes has the form \`${manifest.space.uri}\`.`,
 );
 say("## The nodes", "Addresses change; read them from `/learn/manifest.json`, and ask each node's `GET /api/v1/status` what it serves.");

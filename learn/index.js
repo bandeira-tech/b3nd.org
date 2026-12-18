@@ -1,118 +1,48 @@
 // index.js: the ladder and the node profiles on /learn/.
 
-import {
-  $,
-  addressesOf,
-  baseOf,
-  compat,
-  el,
-  HEALTH_WORDS,
-  lessonHref,
-  loadManifest,
-  plural,
-  probe,
-  spaceId,
-  stamp,
-  toBytes,
-  wireTheme,
-} from "./core.js";
+import { $, baseOf, compat, el, HEALTH_WORDS, lessonHref, loadManifest, plural, spaceId, stamp, toBytes, wireTheme } from "./core.js";
+import { mountRig } from "./rig.js";
 import { RUNGS } from "./rungs.js";
 
 wireTheme($("theme"));
 
 const manifest = await loadManifest();
 const { nodes, rungs } = manifest;
-const ladder = $("ladder");
-ladder.style.setProperty("--nodes", nodes.length);
+const rig = mountRig($("rig"), manifest);
 
 const inPage = (node) => node.transport === "in-process";
-/** A node's name in its parts: one word when there is room, stacked when narrow. */
-const typeName = (node) =>
-  node.id.split("-").flatMap((part, i) => [i ? el("i", { text: "-" }) : null, el("span", { text: part })]);
 const stateWords = ({ node, health, ms }) =>
   health === "healthy" && ms !== null && !inPage(node) ? `${HEALTH_WORDS[health]}, ${ms} ms` : HEALTH_WORDS[health];
 
 // ── the ladder ──────────────────────────────────────────────────────
-// Rungs down the side, the nodes across. Every rung is one lesson; a cell
-// says whether that node can run it and opens it there.
+// One rung, one lesson. A rung says nothing about nodes unless the node the
+// rig is connected to cannot run it; then it says what it needs.
 
-const head = el(
-  "div",
-  { class: "row head", role: "row" },
-  el("div", { class: "cell rung", role: "columnheader" }, el("span", { class: "sr", text: "Rung" }), el("span", { class: "runs-on", "aria-hidden": "true", text: "runs on" })),
-  ...nodes.map((node) =>
-    el(
-      "div",
-      { class: "cell", role: "columnheader", id: `head-${node.id}`, "data-health": "checking" },
-      el("a", { class: "type", href: `#node-${node.id}`, "aria-label": `${node.id}, ${node.name}` }, ...typeName(node)),
-      el("span", { class: "node-name", text: node.name }),
-      el("span", { class: "state" }, el("i", { class: "dot" }), el("span", { text: "checking" })),
-    )
-  ),
-);
-ladder.append(head);
-
-const cells = new Map(); // "rung/node" -> element
-const nots = new Map(); // rung -> the line that says where it cannot run
+const ladder = $("ladder");
+const metas = new Map(); // rung id -> the line at the end of its row
 rungs.forEach((rung, i) => {
-  const steps = RUNGS[rung.id]?.steps.length ?? 0;
-  const not = el("p", { class: "nots" });
-  nots.set(rung.id, not);
-  const row = el(
-    "div",
-    { class: `row${i === 0 ? " start" : ""}`, role: "row", style: `--i:${i + 1}` },
+  const meta = el("p", { class: "meta" });
+  metas.set(rung.id, meta);
+  ladder.append(el(
+    "li",
+    { class: `row${i === 0 ? " start" : ""}`, style: `--i:${i + 1}` },
+    el("span", { class: "n", text: String(i + 1) }),
     el(
       "div",
-      { class: "cell rung", role: "rowheader" },
-      el("span", { class: "n", text: String(i + 1) }),
-      el(
-        "h3",
-        {},
-        el("a", { href: lessonHref(rung.id), text: rung.title }),
-        i === 0 ? el("span", { class: "start-mark", text: "start here" }) : null,
-        el("span", { class: "count", text: plural(steps, "step") }),
-      ),
+      { class: "what" },
+      el("h3", {}, el("a", { href: lessonHref(rung.id), text: rung.title }), i === 0 ? el("span", { class: "start-mark", text: "start here" }) : null),
       el("p", { text: rung.line }),
-      not,
     ),
-    ...nodes.map((node) => {
-      const cell = el("div", { class: "cell wait", role: "cell" }, el("span", { class: "sr", text: "checking" }));
-      cells.set(`${rung.id}/${node.id}`, cell);
-      return cell;
-    }),
-  );
-  ladder.append(row);
+    meta,
+  ));
 });
 
-function fillColumn(probed) {
-  const { node, health } = probed;
-  const header = $(`head-${node.id}`);
-  header.dataset.health = health;
-  header.querySelector(".state span").textContent = stateWords(probed);
+function paintLadder() {
   for (const rung of rungs) {
-    const cell = cells.get(`${rung.id}/${node.id}`);
-    // A node that is away says so once, in its heading, not in every cell.
-    if (health !== "healthy") {
-      cell.className = "cell off";
-      cell.replaceChildren(el("span", { class: "sr", text: HEALTH_WORDS[health] }));
-      continue;
-    }
-    const verdict = compat(rung, probed);
-    if (verdict.ok) {
-      cell.className = "cell runs";
-      cell.replaceChildren(
-        el("a", { href: lessonHref(rung.id, node.id), "aria-label": `Run ${rung.title} on ${node.id}` }, el("span", { class: "t", text: "Run" })),
-      );
-    } else {
-      cell.className = "cell no";
-      cell.replaceChildren(el("span", { class: "t", text: `Not here: ${verdict.why}.` }));
-      // Narrow screens show the cell as a hollow mark only; each distinct
-      // reason is said once, under the rung.
-      const line = nots.get(rung.id);
-      if (![...line.children].some((said) => said.dataset.why === verdict.why)) {
-        line.append(el("span", { "data-why": verdict.why, text: `Not there: ${verdict.why}.` }));
-      }
-    }
+    const meta = metas.get(rung.id);
+    const verdict = compat(rung, rig.here);
+    meta.parentElement.dataset.ok = String(verdict.ok);
+    meta.textContent = verdict.ok ? plural(RUNGS[rung.id]?.steps.length ?? 0, "step") : `needs ${verdict.need}`;
   }
 }
 
@@ -134,8 +64,10 @@ function behaviours(probed) {
 
 async function measure(probed, into) {
   into.replaceChildren(el("dd", { text: "Measuring…" }));
-  const node = probed.pin;
-  const uri = `${baseOf(spaceId())}/bench/${stamp()}`;
+  // Through the rig's display, so the calls can be watched as they go.
+  const node = rig.tapped(probed);
+  const base = `${baseOf(spaceId())}/bench`;
+  const uri = `${base}/${stamp()}`;
   const time = async (work) => {
     const samples = [];
     for (let i = 0; i < 3; i++) {
@@ -150,7 +82,7 @@ async function measure(probed, into) {
       status: await time(() => node.status()),
       receive: await time(() => node.receive([[uri, toBytes({ bench: true })]])),
       read: await time(() => node.read([uri])),
-      list: await time(() => node.read([`${baseOf(spaceId())}/bench/?fn=ls&format=uris`])),
+      list: await time(() => node.read([`${base}/?fn=ls&format=uris`])),
     };
     into.replaceChildren(
       el("dd", {
@@ -164,11 +96,25 @@ async function measure(probed, into) {
   }
 }
 
+const connectors = new Map(); // node id -> its "connect the rig" button
+function paintConnectors() {
+  for (const [id, button] of connectors) {
+    const connected = rig.ref === id;
+    button.disabled = connected;
+    button.textContent = connected ? "The rig is connected to it" : "Connect the rig to it";
+  }
+}
+
 function profile(probed) {
   const { node, status, health, address } = probed;
   const measured = el("div", { style: "display:contents" });
   const acts = [];
-  if (node.deploy) acts.push(el("a", { class: "btn primary small", href: node.deploy, rel: "noopener", text: "Deploy your own" }));
+  if (health === "healthy") {
+    const connect = el("button", { class: "btn quiet small", type: "button", onclick: () => rig.connect(node.id) });
+    connectors.set(node.id, connect);
+    acts.push(connect);
+  }
+  if (node.deploy) acts.push(el("a", { class: "btn quiet small", href: node.deploy, rel: "noopener", text: "Deploy your own" }));
   if (!inPage(node) && health === "healthy") {
     acts.push(el("button", { class: "btn quiet small", type: "button", text: "Measure it now", onclick: () => measure(probed, measured) }));
   }
@@ -208,33 +154,23 @@ function profile(probed) {
 
 // ── go ──────────────────────────────────────────────────────────────
 
-const probes = nodes.map((node) => probe(node).then((p) => (fillColumn(p), p)));
-const probed = await Promise.all(probes);
-$("profiles").replaceChildren(...probed.map(profile));
-
-const live = probed.filter((p) => p.health === "healthy");
-const wide = matchMedia("(min-width:900px) and (min-height:860px)").matches;
-$("climb-note").textContent = live.length === 0
-  ? "No node is answering right now."
-  : `${plural(live.length, "node")} answering. Start at the ${wide ? "bottom" : "first"} rung; every rung runs on any node marked for it.`;
-
-// A node of your own, in place of one above.
-const select = $("own-node");
-for (const node of nodes.filter((n) => !inPage(n))) {
-  select.append(el("option", { value: node.id, text: `in place of ${node.id}` }));
-}
-$("own").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const address = $("own-address").value.trim();
-  if (!/^https?:\/\//.test(address)) return $("own-address").focus();
-  const url = new URL(location.href);
-  url.searchParams.set(select.value, address);
-  location.href = url;
+await rig.ready;
+paintLadder();
+rig.subscribe((what) => {
+  if (what !== "connect") return;
+  paintLadder();
+  paintConnectors();
 });
+
+const probed = await rig.all;
+$("profiles").replaceChildren(...probed.map(profile));
+paintConnectors();
+// A link to a profile made before the profiles existed lands on it now.
+if (location.hash.startsWith("#node-")) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
 // A first program, with a live address filled in.
 const first = probed.find((p) => !inPage(p.node) && p.health === "healthy");
-const where = first?.address ?? addressesOf(nodes.find((n) => !inPage(n)))[0] ?? "https://<a node>";
+const where = first?.address ?? nodes.find((n) => !inPage(n))?.addresses[0] ?? "https://<a node>";
 $("recipe").textContent = `import { httpPin, toBytes, fromBytes } from "${location.origin}/learn/lib/pin.js";
 
 const node = httpPin("${where}");
