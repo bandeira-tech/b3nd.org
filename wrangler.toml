@@ -7,3 +7,17 @@ compatibility_flags = ["nodejs_compat"]
 [[kv_namespaces]]
 binding = "SIGNUPS"
 id = "c9bad80405e44a138f208e405a513f91"
+
+# ── preview deployments only (every branch except `production`) ──────
+# The demo node at /api/v1/* (functions/api/v1/[[path]].js) stores its
+# outputs here. Production has no DEMO_NODE binding on purpose: there the
+# node answers `unhealthy` and accepts nothing until someone decides to
+# open it. Bindings are not inherited by an environment block, so SIGNUPS
+# is repeated.
+[[env.preview.kv_namespaces]]
+binding = "SIGNUPS"
+id = "c9bad80405e44a138f208e405a513f91"
+
+[[env.preview.kv_namespaces]]
+binding = "DEMO_NODE"
+id = "14cc26eab18b4ab89f199dff897a513d"
