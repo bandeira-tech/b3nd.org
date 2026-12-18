@@ -12,6 +12,7 @@
 
 import { fromBytes, httpPin, toBytes } from "./pin.js";
 import { localPin } from "./local-pin.js";
+import { matcher, plan } from "./template.js";
 
 const DEFAULT_ADDRESS = "http://127.0.0.1:9942";
 const BATCH = 16; // uris per call; a read carries its locators in the URL
@@ -731,6 +732,47 @@ for (const radio of document.querySelectorAll('input[name="node"]')) {
 }
 
 $("move-btn").addEventListener("click", runMove);
+
+// ── asking with a template ──
+//
+// An experiment. The locator is your space followed by what you typed,
+// with any {variable} left as it is. The node answers the URIs that
+// match; the same template, run here, says what each variable held.
+$("ask-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const locator = SPACE + $("ask-template").value.trim();
+  const say = (text, tone = "plain") =>
+    $("ask-result").replaceChildren(el("p", { class: "move-sum", "data-tone": tone, text }));
+  let match;
+  try {
+    match = matcher(plan(locator));
+  } catch (error) {
+    return say(error?.message ?? String(error), "bad");
+  }
+  try {
+    const [[, uris]] = await nodes.http.tapped.read([locator]);
+    if (!Array.isArray(uris)) return say("The node did not answer a list.", "bad");
+    const rows = uris.map((uri) =>
+      el(
+        "li",
+        { "data-state": "verified" },
+        el("span", { class: "moved-uri", text: uri.slice(SPACE.length) }),
+        el("span", { class: "moved-what", text: JSON.stringify(match(uri) ?? {}) }),
+      )
+    );
+    $("ask-result").replaceChildren(
+      el("p", {
+        class: "move-sum",
+        text: uris.length === 0
+          ? `Nothing on ${nodes.http.name} matches. Move your notes there first.`
+          : `${plural(uris.length, "output")} on ${nodes.http.name} match.`,
+      }),
+      el("ul", { class: "moved", "aria-label": "Outputs that match" }, ...rows),
+    );
+  } catch (error) {
+    say(`${cap(nodes.http.name)} did not take the template: ${error?.message ?? error}`, "bad");
+  }
+});
 $("wire-clear").addEventListener("click", () => wire.clear());
 
 function useAddress(text) {

@@ -410,6 +410,19 @@
         <div id="move-result" role="status"></div>
       </section>
 
+      <details class="start" id="ask">
+        <summary>Ask the node with a template</summary>
+        <p class="fine">An experiment, not in the protocol document yet. An address with a variable left in it is a question. <code>notes/{id}</code> asks for every note in your space, and the node answers it from its database with one range query. This site's node understands that; a node on today's released packages does not.</p>
+        <form class="address" id="ask-form">
+          <label for="ask-template">Template, after your space</label>
+          <div class="address-row">
+            <input id="ask-template" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" value="notes/{id}">
+            <button class="btn quiet" type="submit">Ask the HTTP node</button>
+          </div>
+        </form>
+        <div id="ask-result" role="status"></div>
+      </details>
+
       <details class="start" id="assistant">
         <summary>Then let an assistant read them</summary>
         <p class="fine">Once your notes are on a node over HTTP, an assistant can reach the same outputs through MCP. Fetch one small rig, then add this server to the assistant's configuration, with the path changed to where you saved the file. It runs <code>bnd</code> on your machine as a client of the node above; nothing is installed on the node.</p>

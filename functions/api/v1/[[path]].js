@@ -3,6 +3,10 @@
  * ------------------------------------
  * A second, independent implementation of the b3nd HTTP binding, written
  * from the protocol document and nothing else. It imports no b3nd package.
+ * The one thing it borrows is experimental and not in that document: a
+ * locator with a variable left in it (an RFC 6570 URI Template) is answered
+ * with the template module of the b3nd-save spike, bundled as
+ * /demo/template.js. Everything else here is its own.
  * It exists so the demo has a node a visitor can reach with no setup, and
  * so "anyone can implement a node" is a thing you can run, not a claim.
  *
@@ -37,6 +41,8 @@
  * Check it with the runner in b3nd-move:
  *   deno run --allow-net conformance/run.ts https://<this deployment>
  */
+
+import { matcher, plan, TemplateError, toSql } from "../../../demo/template.js";
 
 const ACCEPTS = ["mutable://open/b3nd-demo/", "mutable://open/b3nd-conformance/"];
 // This node's agreement for taking an output back: the same URI under
@@ -134,6 +140,13 @@ function status(env) {
         batch: MAX_BATCH,
         locatorsPerRead: MAX_LOCATORS,
         expiresAfterSeconds: TTL_SECONDS,
+      },
+      // Experimental, and not in the protocol document yet.
+      templates: {
+        about: "read takes a locator with a variable left in it (RFC 6570 URI Templates, Levels 1 to 3). " +
+          "{var} stands for one path segment's worth, {+var} for any depth. The answer is the URIs that match; " +
+          "?fn=count answers how many. The template must name its space before its first variable.",
+        example: ACCEPTS[0] + "<your id>/notes/{id}",
       },
       // Not part of the protocol, which has no delete. This is what this
       // node and its callers agree on.
@@ -237,6 +250,8 @@ async function read(db, locators) {
     const uri = q < 0 ? locator : locator.slice(0, q);
     const params = new URLSearchParams(q < 0 ? "" : locator.slice(q + 1));
     const fn = params.get("fn");
+    // Experimental: `…/<space>/notes/{id}` lists what matches (see ask()).
+    if (uri.includes("{")) return [locator, await ask(db, locator, now)];
     if (/[*]/.test(uri)) {
       throw new WireError(
         400,
@@ -275,6 +290,51 @@ async function read(db, locators) {
     status: 200,
     headers: { ...CORS, "Content-Type": "application/octet-stream" },
   });
+}
+
+/**
+ * A locator with a variable left in it: an RFC 6570 URI Template, where
+ * `{var}` stands for one path segment's worth and `{+var}` for any depth.
+ * The plan becomes one SQLite clause: a range on the literal prefix, then
+ * GLOB and a count of "/" for the rest. It is the same translation the
+ * b3nd-save spike runs against SQLite, Postgres, MySQL and Redis.
+ */
+async function ask(db, locator, now) {
+  let p;
+  try {
+    p = plan(locator);
+  } catch (e) {
+    if (e instanceof TemplateError) throw new WireError(400, e.message);
+    throw e;
+  }
+  const params = new URLSearchParams(p.query.slice(1));
+  const fn = params.get("fn") ?? "ls";
+  for (const [key, value] of params) {
+    if (key === "fn" || (key === "format" && value === "uris")) continue;
+    throw new WireError(400, "A template locator takes ?fn=ls, ?fn=find or ?fn=count and nothing else");
+  }
+  if (fn !== "ls" && fn !== "find" && fn !== "count") {
+    throw new WireError(400, `A template locator cannot ask for fn=${fn}`);
+  }
+  // Inside one space, like every listing on this node: the template has to
+  // spell out an accepted prefix and the space before its first variable.
+  if (!ACCEPTS.some((a) => p.prefix.startsWith(a) && p.prefix.slice(a.length).includes("/"))) {
+    throw new WireError(
+      400,
+      "A template must name its space before its first variable, for example " +
+        ACCEPTS[0] + "<your id>/notes/{id}",
+    );
+  }
+  // This store refuses a GLOB pattern over 50 bytes. Past that the clause
+  // selects a superset, and the plan's own matcher makes the answer exact.
+  const q = toSql(p, "sqlite", { maxPatternBytes: 50 });
+  const { results } = await db
+    .prepare(`SELECT uri FROM outputs WHERE ${q.where} AND expires > ? ORDER BY uri LIMIT ?`)
+    .bind(...q.args, now, MAX_LISTED)
+    .all();
+  const match = matcher(p);
+  const uris = results.map((row) => row.uri).filter((uri) => q.exact || match(uri) !== null);
+  return fn === "count" ? uris.length : uris;
 }
 
 // Everything that starts with the prefix is a byte range: the prefix ends in
