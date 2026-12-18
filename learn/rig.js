@@ -78,7 +78,9 @@ export function mountRig(root, manifest) {
 
   // ── the wire ──────────────────────────────────────────────────────
 
-  const list = el("ol", { class: "rig-wire", role: "log", "aria-label": "Calls made, oldest first" });
+  // A call enters at the top, next to the page it came from, and moves down
+  // towards the node as newer ones arrive.
+  const list = el("ol", { class: "rig-wire", role: "log", "aria-label": "Calls made, newest first" });
   const empty = el("p", { class: "rig-empty", text: "Nothing yet. Every receive and read this page makes passes through here." });
   const count = el("span", { class: "rig-count", text: "0 calls" });
   const scroller = el("div", { class: "rig-scroll" }, list, empty);
@@ -87,14 +89,14 @@ export function mountRig(root, manifest) {
   const rows = new Map();
   let calls = 0;
   let inFlight = 0;
-  const settle = () => (scroller.scrollTop = scroller.scrollHeight);
+  const settle = () => (scroller.scrollTop = 0);
 
   function hear(call, phase) {
     if (phase === "start") {
       empty.remove();
       const li = el("li", {});
       rows.set(call, li);
-      list.append(li);
+      list.prepend(li);
       count.textContent = plural(++calls, "call");
       inFlight++;
       raiseOnce();
@@ -113,7 +115,7 @@ export function mountRig(root, manifest) {
   }
   function note(text) {
     empty.remove();
-    list.append(el("li", { class: "note", text }));
+    list.prepend(el("li", { class: "note", text }));
     barLast.textContent = text;
     settle();
   }
