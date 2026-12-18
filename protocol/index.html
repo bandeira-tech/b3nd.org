@@ -96,7 +96,7 @@ footer{max-width:1120px;margin:0 auto;padding:28px clamp(16px,4vw,40px) 64px;bor
   <button type="button" id="mode" aria-label="Switch between light and dark">light / dark</button>
 </header>
 <div class="wrap">
-  <nav class="toc" aria-label="Contents"><p class="toc-part"><a href="#protocol">The b3nd protocol — draft 0</a></p><ol><li><a href="#protocol-1-two-shapes">1. Two shapes</a></li><li><a href="#protocol-2-the-operations">2. The operations</a></li><li><a href="#protocol-3-uris-and-locators">3. URIs and locators</a></li><li><a href="#protocol-4-errors">4. Errors</a></li><li><a href="#protocol-5-composition">5. Composition</a></li><li><a href="#protocol-6-what-the-protocol-does-not-define">6. What the protocol does not define</a></li><li><a href="#protocol-7-bindings">7. Bindings</a></li><li><a href="#protocol-8-open-in-draft-0">8. Open in draft 0</a></li></ol><p class="toc-part"><a href="#http">The b3nd HTTP binding — draft 0</a></p><ol><li><a href="#http-1-shape">1. Shape</a></li><li><a href="#http-2-two-framings">2. Two framings</a></li><li><a href="#http-3-status">3. status</a></li><li><a href="#http-4-receive">4. receive</a></li><li><a href="#http-5-read">5. read</a></li><li><a href="#http-6-observe">6. observe</a></li><li><a href="#http-7-errors">7. Errors</a></li><li><a href="#http-8-what-the-binding-leaves-to-others">8. What the binding leaves to others</a></li><li><a href="#http-9-known-gaps">9. Known gaps</a></li><li><a href="#http-10-checking-a-node">10. Checking a node</a></li></ol><p class="toc-part"><a href="#build-an-app">Building an app on a node</a></p><ol><li><a href="#build-an-app-the-recipe">The recipe</a></li><li><a href="#build-an-app-with-pin-js">With pin.js</a></li><li><a href="#build-an-app-handing-this-to-a-coding-agent">Handing this to a coding agent</a></li><li><a href="#build-an-app-what-an-app-built-this-way-does-not-have-yet">What an app built this way does not have yet</a></li></ol><p class="toc-part"><a href="#mcp-notes">Reaching a node over MCP — what happens today</a></p><ol><li><a href="#mcp-notes-what-an-assistant-gets">What an assistant gets</a></li><li><a href="#mcp-notes-two-gaps-against-a-standard-bytes-node">Two gaps against a standard bytes node</a></li><li><a href="#mcp-notes-a-rig-that-closes-both-with-the-released-packages">A rig that closes both, with the released packages</a></li><li><a href="#mcp-notes-what-the-transport-now-offers-unreleased">What the transport now offers (unreleased)</a></li><li><a href="#mcp-notes-still-open">Still open</a></li></ol></nav>
+  <nav class="toc" aria-label="Contents"><p class="toc-part"><a href="#protocol">The b3nd protocol — draft 0</a></p><ol><li><a href="#protocol-1-two-shapes">1. Two shapes</a></li><li><a href="#protocol-2-the-operations">2. The operations</a></li><li><a href="#protocol-3-uris-and-locators">3. URIs and locators</a></li><li><a href="#protocol-4-errors">4. Errors</a></li><li><a href="#protocol-5-composition">5. Composition</a></li><li><a href="#protocol-6-what-the-protocol-does-not-define">6. What the protocol does not define</a></li><li><a href="#protocol-7-bindings">7. Bindings</a></li><li><a href="#protocol-8-open-in-draft-0">8. Open in draft 0</a></li></ol><p class="toc-part"><a href="#http">The b3nd HTTP binding — draft 0</a></p><ol><li><a href="#http-1-shape">1. Shape</a></li><li><a href="#http-2-two-framings">2. Two framings</a></li><li><a href="#http-3-status">3. status</a></li><li><a href="#http-4-receive">4. receive</a></li><li><a href="#http-5-read">5. read</a></li><li><a href="#http-6-observe">6. observe</a></li><li><a href="#http-7-errors">7. Errors</a></li><li><a href="#http-8-what-the-binding-leaves-to-others">8. What the binding leaves to others</a></li><li><a href="#http-9-known-gaps">9. Known gaps</a></li><li><a href="#http-10-checking-a-node">10. Checking a node</a></li></ol><p class="toc-part"><a href="#build-an-app">Building an app on a node</a></p><ol><li><a href="#build-an-app-the-recipe">The recipe</a></li><li><a href="#build-an-app-with-pin-js">With pin.js</a></li><li><a href="#build-an-app-things-the-recipe-does-not-decide-for-you">Things the recipe does not decide for you</a></li><li><a href="#build-an-app-handing-this-to-a-coding-agent">Handing this to a coding agent</a></li><li><a href="#build-an-app-what-an-app-built-this-way-does-not-have-yet">What an app built this way does not have yet</a></li></ol><p class="toc-part"><a href="#mcp-notes">Reaching a node over MCP — what happens today</a></p><ol><li><a href="#mcp-notes-what-an-assistant-gets">What an assistant gets</a></li><li><a href="#mcp-notes-two-gaps-against-a-standard-bytes-node">Two gaps against a standard bytes node</a></li><li><a href="#mcp-notes-a-rig-that-closes-both-with-the-released-packages">A rig that closes both, with the released packages</a></li><li><a href="#mcp-notes-what-the-transport-now-offers-unreleased">What the transport now offers (unreleased)</a></li><li><a href="#mcp-notes-still-open">Still open</a></li></ol></nav>
   <main>
     <div class="lede">
       <p><strong>Two shapes and four operations.</strong> An output is <code>[uri, payload]</code>. A node is anything that answers <code>receive</code>, <code>read</code>, <code>observe</code> and <code>status</code>. This page is everything two independent implementations have to agree on.</p>
@@ -168,6 +168,8 @@ changes from the moment it subscribed.</p>
 as in 2.3 (<code>**</code> alone means any URI). It is the discovery surface: a caller
 reads it to learn where it may write, read or subscribe. A node that serves a
 pattern for reading only says so by listing it under <code>read</code> alone.</p>
+<p>A binding may add fields of its own to this answer. The HTTP binding adds
+<code>wire</code>, naming the binding and the body codec the endpoint speaks.</p>
 <p><code>status</code> is what makes something a node. A thing that only receives, only reads
 or only observes is still a node as long as it also answers <code>status</code>.</p>
 <h2 id="protocol-3-uris-and-locators"><a href="#protocol-3-uris-and-locators">3. URIs and locators</a></h2>
@@ -523,10 +525,12 @@ ones it cares about. A client MUST ignore any line that is not a JSON array of
 strings.</p>
 <p>The caller ends the subscription by closing the connection. A node SHOULD send
 <code>X-Accel-Buffering: no</code> so reverse proxies do not buffer the stream.</p>
-<p>Locators are patterns. <code>&lt;prefix&gt;/*</code> matches URIs one segment below the prefix
-and <code>&lt;prefix&gt;/**</code> matches at any depth. A bare prefix with no wildcard matches
-only that exact URI, so it never fires for the things stored under it. Patterns
-on <code>observe</code> take no <code>fn=</code>.</p>
+<p>Locators are patterns, matched segment by segment. <code>*</code> stands for exactly one
+whole segment and a final <code>**</code> for one or more, so <code>&lt;prefix&gt;/*</code> matches URIs one
+segment below the prefix and <code>&lt;prefix&gt;/**</code> matches at any depth below it, and
+neither matches the prefix itself. A wildcard inside a segment (<code>no*</code>) matches
+nothing. A bare prefix with no wildcard matches only that exact URI, so it never
+fires for the things stored under it. Patterns on <code>observe</code> take no <code>fn=</code>.</p>
 <p>A frame boundary carries no meaning: one <code>receive</code> of two outputs may arrive as
 one frame or as two. The stream has no heartbeat, so a quiet subscription and a
 dead connection look the same to the caller.</p>
@@ -626,6 +630,8 @@ accepts either form, and the SQLite store answers <code>[]</code> without the sl
 return the names of deeper segments: with <code>notes/1</code> and <code>notes/drafts/2</code>
 stored, <code>ls</code> on <code>notes</code> answers <code>notes/1</code> only. Use <code>find</code> to reach the rest.</li>
 <li>Order is not promised here. A caller that needs one sorts.</li>
+<li>Nothing here says how many URIs one listing may return. A node may cap it, and
+the cap is not announced.</li>
 </ul>
 <p>On <code>read</code>, a locator containing a wildcard (<code>*</code>, <code>?</code> or <code>**</code>) MUST name its
 function with <code>fn=</code>. This does not apply to <code>observe</code> (section 6).</p>
@@ -739,28 +745,72 @@ to remove it. <code>conformance/move.js</code> is that, in
 about a hundred lines.</li>
 </ol>
 <h2 id="build-an-app-with-pin-js"><a href="#build-an-app-with-pin-js">With <code>pin.js</code></a></h2>
-<pre><code class="language-js">import { fromBytes, httpPin, toBytes } from &quot;./pin.js&quot;;
+<pre><code class="language-js">import { fromBytes, httpPin, serves, toBytes } from &quot;./pin.js&quot;;
 
 const node = httpPin(&quot;http://127.0.0.1:9942&quot;);
-const prefix = &quot;mutable://open/my-app/&quot; + mySpaceId;
 
-// write
-const uri = `${prefix}/notes/${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-const [answer] = await node.receive([[uri, toBytes({ text: &quot;hi&quot; })]]);
+// 1. ask the node what it serves, and pick a place it accepts
+const status = await node.status();
+const { receive = [], read = [], observe = [] } = status.resources ?? {};
+const root = receive.includes(&quot;**&quot;)
+  ? &quot;mutable://open/my-app&quot; // the node takes anything: choose your own
+  : receive[0].replace(/\/\*\*$/, &quot;/my-app&quot;); // inside the first place it takes
+const prefix = `${root}/${mySpaceId}/notes`; // 2. one random id per person
+if (!serves(receive, `${prefix}/x`) || !serves(read, `${prefix}/x`)) {
+  throw new Error(`This node does not serve ${prefix}`);
+}
+
+// 3. one output per item, named so that sorting gives the order
+const name = `${String(Date.now()).padStart(15, &quot;0&quot;)}-${
+  crypto.randomUUID().slice(0, 8)
+}`;
+const [answer] = await node.receive([[
+  `${prefix}/${name}`,
+  toBytes({ text: &quot;hi&quot; }),
+]]);
 if (!answer.accepted) throw new Error(answer.error);
 
-// load
-const [[, uris]] = await node.read([`${prefix}/notes/?fn=ls&amp;format=uris`]);
-const notes = (await node.read(uris.sort()))
-  .map(([uri, payload]) =&gt; ({ uri, ...fromBytes(payload) }));
+// 4. load in two steps, a few dozen per call, and survive a stray output
+const [[, uris]] = await node.read([`${prefix}/?fn=ls&amp;format=uris`]);
+const notes = [];
+for (let i = 0; i &lt; uris.length; i += 32) {
+  for (const [uri, payload] of await node.read(uris.sort().slice(i, i + 32))) {
+    try {
+      notes.push({ uri, value: fromBytes(payload) });
+    } catch {
+      // not JSON: someone else wrote here; skip it
+    }
+  }
+}
 
-// stay current
-const stop = new AbortController();
-for await (const changed of node.observe([`${prefix}/notes/*`], stop.signal)) {
-  // re-read `changed`
+// 5. stay current, if the node offers it
+if (serves(observe, `${prefix}/x`)) {
+  const stop = new AbortController();
+  for await (const changed of node.observe([`${prefix}/*`], stop.signal)) {
+    // re-read `changed`
+  }
 }
 </code></pre>
-<p><code>pin.js</code> is an ES module with no dependencies. Copy it beside your page.</p>
+<p><code>pin.js</code> is an ES module with no dependencies. Copy it beside your page, and
+serve the page over http: a module cannot be imported from a page opened as a
+file.</p>
+<h2 id="build-an-app-things-the-recipe-does-not-decide-for-you"><a href="#build-an-app-things-the-recipe-does-not-decide-for-you">Things the recipe does not decide for you</a></h2>
+<ul>
+<li><strong>Changing an item</strong> is a second <code>receive</code> to the same URI: the new value
+replaces the old one. There is no compare-and-swap, so when two people change
+one item at once the last write wins. Keep what changes together in one output
+and what changes separately in separate outputs.</li>
+<li><strong>Sharing</strong> is sharing the prefix. Put the random id where it can be passed
+on, for example in the page&#39;s address, and whoever opens that address sees the
+same outputs.</li>
+<li><strong>Limits and expiry.</strong> A node may cap payload size, batch size and how long it
+keeps an output. There is no standard place for these yet; look in
+<code>status().details</code>, and expect a refusal or a <code>400</code> when one is exceeded. On a
+node that expires outputs, &quot;survives closing the browser&quot; lasts that long.</li>
+<li><strong>Short prefixes.</strong> On the Cloudflare image a listing fails once its prefix
+reaches about 50 bytes (binding document, section 9, gap 12), so keep the part
+before your items short.</li>
+</ul>
 <h2 id="build-an-app-handing-this-to-a-coding-agent"><a href="#build-an-app-handing-this-to-a-coding-agent">Handing this to a coding agent</a></h2>
 <p>Give it the two documents and <code>pin.js</code>, and say what you want. This is the
 instruction both agent builds started from, in short:</p>
@@ -781,6 +831,9 @@ and are not covered by this recipe.</li>
 <li><strong>A guaranteed delete.</strong> A node on the released packages cannot be sent one
 over HTTP (binding document, section 9, gap 2).</li>
 <li><strong>History.</strong> An observer that was away does not learn what it missed.</li>
+<li><strong>Durability you can ask about.</strong> A node does not say how long it keeps
+outputs or whether they survive a restart, except in its own free-form
+<code>details</code>.</li>
 </ul>
 </article>
 <article id="mcp-notes"><h1>Reaching a node over MCP — what happens today</h1><p><strong>Status:</strong> observations, 2026-12-18. Not a specification. The HTTP binding is
