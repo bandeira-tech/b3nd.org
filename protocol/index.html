@@ -269,7 +269,8 @@ it. A local caller can wait on the operation handle; over HTTP an operator
 can now choose an answer that waits (<code>b3nd-move</code>, <code>ack: &quot;settled&quot;</code>). The
 protocol should say which of the two <code>accepted</code> means.</li>
 <li><strong>Deleting.</strong> The <code>b3nd-save</code> stores delete on <code>receive([[uri, null]])</code>. Is
-that part of the protocol, or a convention of one family of nodes?</li>
+that part of the protocol, or a convention of one family of nodes? The HTTP
+binding can now carry it (<code>b3nd-move</code>, unreleased); the question stands.</li>
 <li><strong>The shape of a miss.</strong> <code>undefined</code> in process, <code>null</code> over HTTP. One should
 be chosen.</li>
 <li><strong>Observing from a point in the past.</strong> There is no cursor, so an observer
@@ -449,6 +450,18 @@ accepted or refused each output; a rig hands the output to its stores after
 that, so <code>accepted: true</code> does not yet mean stored. With <code>&quot;settled&quot;</code> the node
 answers once every connection has answered, and <code>accepted: true</code> means every
 connection the output went to accepted it.</p>
+<p><strong>A second body form, for deletes.</strong> The bytes-list cannot say &quot;no payload&quot;. A
+batch that deletes is sent as an outputs-frame (section 5) instead:</p>
+<pre><code>POST /api/v1/receive?u=&lt;url-list of URIs&gt;
+Content-Type: application/vnd.b3nd.outputs-frame
+
+&lt;outputs-frame, one slot per output&gt;
+</code></pre>
+<p>The frame&#39;s URIs MUST equal the <code>u</code> list, in order, so whatever decides on <code>u</code>
+decides on what the body says. A slot under <code>flag = 1</code> is a payload to store. A
+zero-length slot under <code>flag = 0</code> is <code>null</code>, which the <code>b3nd-save</code> stores read
+as a delete. A node that does not take this form answers <code>400</code>. This form is new
+in draft 0 and not in a release yet (section 9, gap 2).</p>
 <p>Worked example, writing <code>{&quot;text&quot;:&quot;hi&quot;}</code> to the URI above:</p>
 <pre><code>POST /api/v1/receive?u=ABZtdXRhYmxlOi8vb3Blbi9ub3Rlcy8x
 body   00 00 00 0d 7b 22 74 65 78 74 22 3a 22 68 69 22 7d
@@ -630,9 +643,11 @@ gap, not a failure.</p>
 in <code>b3nd-move</code> 0.21.0 carries neither. From the next release <code>httpApi</code> adds
 <code>wire</code>, for example <code>{&quot;binding&quot;:&quot;b3nd-http/draft-0&quot;,&quot;codec&quot;:&quot;outputs-frame&quot;}</code>
 (section 3). The other transports do not yet.</li>
-<li><strong>A delete cannot be sent.</strong> In process, <code>receive([[uri, null]])</code> deletes by
-convention. The default codec&#39;s receive body carries bytes only, so <code>null</code>
-has no representation and a caller cannot remove what it wrote.</li>
+<li><strong>A released node cannot be sent a delete.</strong> In process,
+<code>receive([[uri, null]])</code> deletes by convention. The bytes-list receive body
+carries bytes only, so <code>null</code> had no representation and a caller could not
+remove what it wrote. The frame form of the body (section 4) carries it, from
+the next release; a released node answers it with <code>400</code>.</li>
 <li><strong>Full-format listings corrupt byte payloads.</strong> <code>?fn=ls</code> and <code>?fn=find</code>
 without <code>format=uris</code> return outputs nested inside one JSON slot, and each
 nested byte payload arrives as an index-keyed object (<code>{&quot;0&quot;:123,&quot;1&quot;:34,…}</code>).
