@@ -282,6 +282,9 @@ export function mountRig(root, manifest) {
     ),
   );
 
+  // In the manifest's order, whichever answered first.
+  const inOrder = () => house.map((node) => landed.get(node.id)).filter(Boolean);
+
   const rig = {
     get here() {
       return here;
@@ -297,11 +300,11 @@ export function mountRig(root, manifest) {
     },
     connect,
     subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
-    landed: () => [...landed.values()],
+    landed: inOrder,
     // Nodes across the network first: a second copy is worth more on a
     // different machine.
     others: () =>
-      [...landed.values()]
+      inOrder()
         .filter((p) => p.health === "healthy" && !isHere(p.node.id, false))
         .sort((a, b) => Number(inPage(a.node)) - Number(inPage(b.node)))
         .map((p) => ({ meta: p.node, node: tap(p.pin, p.node.id, hear) })),
