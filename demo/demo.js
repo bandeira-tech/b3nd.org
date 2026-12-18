@@ -638,10 +638,17 @@ async function runMove() {
       // answers for itself: one that cannot take a delete keeps the copy.
       let removed = 0;
       try {
-        for (const group of chunks(rows.map((row) => row.uri), BATCH)) {
-          const answers = await from.tapped.receive(group.map((uri) => [uri, null]));
-          const left = await from.tapped.read(group);
-          group.forEach((_, i) => {
+        for (const group of chunks(rows, BATCH)) {
+          // Only what the old node still holds exactly as it was copied.
+          // An output that changed since was never copied, and stays.
+          const now = await from.tapped.read(group.map((row) => row.uri));
+          const same = group.filter((row, i) =>
+            now[i]?.[1] instanceof Uint8Array && sameBytes(now[i][1], row.bytes)
+          );
+          if (same.length === 0) continue;
+          const answers = await from.tapped.receive(same.map((row) => [row.uri, null]));
+          const left = await from.tapped.read(same.map((row) => row.uri));
+          same.forEach((_, i) => {
             if (answers[i]?.accepted && left[i]?.[1] === null) removed++;
           });
         }

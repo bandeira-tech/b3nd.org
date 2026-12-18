@@ -459,9 +459,12 @@ Content-Type: application/vnd.b3nd.outputs-frame
 </code></pre>
 <p>The frame&#39;s URIs MUST equal the <code>u</code> list, in order, so whatever decides on <code>u</code>
 decides on what the body says. A slot under <code>flag = 1</code> is a payload to store. A
-zero-length slot under <code>flag = 0</code> is <code>null</code>, which the <code>b3nd-save</code> stores read
-as a delete. A node that does not take this form answers <code>400</code>. This form is new
-in draft 0 and not in a release yet (section 9, gap 2).</p>
+slot under <code>flag = 0</code> MUST be <code>null</code> (the JSON text <code>null</code>, or zero length),
+which the <code>b3nd-save</code> stores read as a delete; any other JSON is malformed.</p>
+<p>Taking this form is the operator&#39;s choice, because it lets a remote caller
+remove outputs, which the bytes-only body never could
+(<code>httpOutputsFrame({ deletes: true })</code>). A node that does not take it answers
+<code>400</code>. The form is new in draft 0 and not in a release yet (section 9, gap 2).</p>
 <p>Worked example, writing <code>{&quot;text&quot;:&quot;hi&quot;}</code> to the URI above:</p>
 <pre><code>POST /api/v1/receive?u=ABZtdXRhYmxlOi8vb3Blbi9ub3Rlcy8x
 body   00 00 00 0d 7b 22 74 65 78 74 22 3a 22 68 69 22 7d
@@ -481,8 +484,9 @@ slot          = &lt;flag: 1 byte&gt;
 <li>The <code>uri</code> in each slot echoes the locator the caller sent, so results pair
 with requests by position or by lookup.</li>
 <li><code>flag = 1</code>: the payload is raw bytes, delivered untouched.</li>
-<li><code>flag = 0</code>: the payload is a UTF-8 JSON text. A zero-length payload under
-<code>flag = 0</code> means JSON <code>null</code>.</li>
+<li><code>flag = 0</code>: the payload is a UTF-8 JSON text. &quot;Nothing&quot; is the JSON text
+<code>null</code> from current nodes and a zero-length payload from older ones; a reader
+MUST accept both as <code>null</code>.</li>
 <li>Any other flag value is malformed.</li>
 </ul>
 <p>A stored value that was written as bytes comes back under <code>flag = 1</code>. A value
@@ -647,7 +651,8 @@ in <code>b3nd-move</code> 0.21.0 carries neither. From the next release <code>ht
 <code>receive([[uri, null]])</code> deletes by convention. The bytes-list receive body
 carries bytes only, so <code>null</code> had no representation and a caller could not
 remove what it wrote. The frame form of the body (section 4) carries it, from
-the next release; a released node answers it with <code>400</code>.</li>
+the next release and when the operator turns it on; a released node answers
+it with <code>400</code>.</li>
 <li><strong>Full-format listings corrupt byte payloads.</strong> <code>?fn=ls</code> and <code>?fn=find</code>
 without <code>format=uris</code> return outputs nested inside one JSON slot, and each
 nested byte payload arrives as an index-keyed object (<code>{&quot;0&quot;:123,&quot;1&quot;:34,…}</code>).
@@ -852,8 +857,9 @@ server from this package. <code>bnd</code> does not use them yet: it pins the re
 <li><strong><code>mcpJsonOverBytes()</code></strong> (<code>./codecs/mcp</code>): the same translation as the rig
 above, at the transport&#39;s edge. A JSON payload is stored as its JSON bytes,
 stored JSON bytes are read back as JSON, other bytes as
-<code>{ &quot;$bytes&quot;: &quot;&lt;base64&gt;&quot; }</code>, and <code>null</code> still deletes. It gives up byte
-identity; <code>mcpResourcePerSlot</code> keeps it.</li>
+<code>{ &quot;$bytes&quot;: &quot;&lt;base64&gt;&quot; }</code>, and an explicit <code>null</code> still deletes (a message
+with no payload is refused). It gives up byte identity; <code>mcpResourcePerSlot</code>
+keeps it.</li>
 <li><strong><code>ack: &quot;settled&quot;</code></strong> on <code>buildMcpServer</code> / <code>mcpHttpApi</code>: <code>b3nd_receive</code>
 answers once every connection has answered, so <code>accepted: true</code> means stored.</li>
 </ul>

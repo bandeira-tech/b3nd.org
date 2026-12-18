@@ -39,6 +39,7 @@ const MAX_PAYLOAD_BYTES = 16 * 1024;
 const MAX_BATCH = 64;
 const MAX_URI_BYTES = 480; // KV keys cap at 512 bytes
 const MAX_LISTED = 1000;
+const MAX_ROWS = 5000; // the whole node; writes are refused past it
 const MAX_LOCATORS = 64; // per read: each one is a query
 // A receive body can hold MAX_BATCH payloads, their URIs (frame form) and
 // their length prefixes. Anything larger is refused before it is read.
@@ -71,7 +72,7 @@ export async function onRequest({ request, env, params }) {
   const op = Array.isArray(params.path) ? params.path.join("/") : String(params.path ?? "");
   const methods = { status: "GET", receive: "POST", read: "POST", observe: "POST" };
   try {
-    if (!(op in methods)) throw new WireError(404, "Not Found");
+    if (!Object.hasOwn(methods, op)) throw new WireError(404, "Not Found");
     if (request.method !== methods[op]) {
       return text("Method Not Allowed", 405, { Allow: methods[op] });
     }
@@ -95,7 +96,9 @@ export async function onRequest({ request, env, params }) {
       : await read(db, strings);
   } catch (e) {
     if (e instanceof WireError) return text(e.message, e.status);
-    return text(e instanceof Error ? e.message : String(e), 500);
+    // Never hand a stranger the store's own error text.
+    console.error("demo node:", e);
+    return text("Internal error", 500);
   }
 }
 
@@ -163,12 +166,20 @@ async function receive(db, uris, request) {
       : [put.bind(uri, payloads[i].slice().buffer, now + TTL_SECONDS)]
   );
   if (writes.length > 0) {
+    // Expired rows go first, on their own: if the purge shared the
+    // transaction, a full database would roll it back with the writes.
+    await db.prepare("DELETE FROM outputs WHERE expires <= ?1").bind(now).run();
+    const adds = results.filter((r, i) => r.accepted && payloads[i] !== null).length;
+    if (adds > 0) {
+      const { n } = await db.prepare("SELECT COUNT(*) AS n FROM outputs").first();
+      if (n + adds > MAX_ROWS) {
+        const full = { accepted: false, error: "This demo node is full; try again later" };
+        return json(results.map((r, i) => (r.accepted && payloads[i] !== null ? full : r)), 200);
+      }
+    }
     // One transaction: the accepted outputs of a batch are stored together
     // or not at all, and `accepted: true` here means stored.
-    await db.batch([
-      db.prepare("DELETE FROM outputs WHERE expires <= ?1").bind(now),
-      ...writes,
-    ]);
+    await db.batch(writes);
   }
   return json(results, 200);
 }
@@ -178,6 +189,7 @@ function refuse(uri, payload) {
     return `This node only accepts URIs under ${ACCEPTS.join(" or ")}`;
   }
   if (/[*?#]/.test(uri)) return "A URI cannot contain *, ? or #";
+  if (uri.endsWith("/")) return "A URI cannot end with /";
   if (payload === null) return null; // a delete
   if (te.encode(uri).length > MAX_URI_BYTES) {
     return `URI exceeds ${MAX_URI_BYTES} bytes`;
@@ -221,8 +233,9 @@ async function read(db, locators) {
     if (!ACCEPTS.some((p) => prefix.startsWith(p) && prefix.length > p.length)) {
       throw new WireError(400, "List inside a space, for example " + ACCEPTS[0] + "<your id>/");
     }
+    // `count`, like `ls`, is about direct children, as on the b3nd stores.
+    if (fn === "count") return [locator, await count(db, prefix, now)];
     const uris = await list(db, prefix, fn === "ls", now);
-    if (fn === "count") return [locator, uris.length];
     if (params.get("format") !== "uris") {
       throw new WireError(400, "This node lists with format=uris only");
     }
@@ -234,21 +247,30 @@ async function read(db, locators) {
   });
 }
 
+// Everything that starts with the prefix is a byte range: the prefix ends in
+// "/" and "0" is the next byte after it. "Direct child" is decided in SQL,
+// before the limit, so a deep subtree cannot push direct children out.
+const DIRECT = " AND instr(substr(uri, length(?1) + 1), '/') = 0";
+
 async function list(db, prefix, directOnly, now) {
-  // Everything that starts with the prefix: a byte range, since the prefix
-  // ends in "/" and "0" is the next byte after it.
-  const end = prefix.slice(0, -1) + "0";
   const { results } = await db
     .prepare(
-      "SELECT uri FROM outputs WHERE uri >= ?1 AND uri < ?2 AND expires > ?3 " +
-        "ORDER BY uri LIMIT ?4",
+      "SELECT uri FROM outputs WHERE uri >= ?1 AND uri < ?2 AND expires > ?3" +
+        (directOnly ? DIRECT : "") + " ORDER BY uri LIMIT ?4",
     )
-    .bind(prefix, end, now, MAX_LISTED)
+    .bind(prefix, prefix.slice(0, -1) + "0", now, MAX_LISTED)
     .all();
-  const uris = results.map((row) => row.uri);
-  return directOnly
-    ? uris.filter((uri) => !uri.slice(prefix.length).includes("/"))
-    : uris;
+  return results.map((row) => row.uri);
+}
+
+async function count(db, prefix, now) {
+  const row = await db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM outputs WHERE uri >= ?1 AND uri < ?2 AND expires > ?3" + DIRECT,
+    )
+    .bind(prefix, prefix.slice(0, -1) + "0", now)
+    .first();
+  return row.n;
 }
 
 /** D1 hands a BLOB back as an ArrayBuffer or as an array of numbers. */
@@ -260,11 +282,14 @@ let schema;
 /** Create the table once per isolate. Cheap, and it makes a fresh database work. */
 function ready(db) {
   schema ??= db
-    .prepare(
-      "CREATE TABLE IF NOT EXISTS outputs " +
-        "(uri TEXT PRIMARY KEY, payload BLOB NOT NULL, expires INTEGER NOT NULL)",
-    )
-    .run()
+    .batch([
+      db.prepare(
+        "CREATE TABLE IF NOT EXISTS outputs " +
+          "(uri TEXT PRIMARY KEY, payload BLOB NOT NULL, expires INTEGER NOT NULL)",
+      ),
+      // The purge on every write looks rows up by expiry.
+      db.prepare("CREATE INDEX IF NOT EXISTS outputs_expires ON outputs (expires)"),
+    ])
     .catch((e) => {
       schema = undefined;
       throw e;
@@ -317,11 +342,17 @@ function decodeFramedPayloads(buf, uris) {
       throw new WireError(400, "The frame's URIs do not match the ?u= list");
     }
     if (flag === 1) payloads.push(buf.subarray(start, start + len));
-    else if (flag === 0 && len === 0) payloads.push(null);
+    else if (flag === 0 && (len === 0 || isNullText(buf, start, len))) payloads.push(null);
     else throw new WireError(400, "This node stores bytes: a payload is bytes or null");
     off = start + len;
   }
   return payloads;
+}
+
+/** The JSON text `null`: how current b3nd encoders write "no payload". */
+function isNullText(buf, start, len) {
+  return len === 4 && buf[start] === 0x6e && buf[start + 1] === 0x75 &&
+    buf[start + 2] === 0x6c && buf[start + 3] === 0x6c;
 }
 
 function decodeUrlList(param) {
