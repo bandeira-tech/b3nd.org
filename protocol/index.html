@@ -163,10 +163,10 @@ changes from the moment it subscribed.</p>
   details?: object
 }
 </code></pre>
-<p><code>resources</code> lists the URI prefixes the node serves under each operation. It is
-the discovery surface: a caller reads it to learn where it may write, read or
-subscribe. A node that serves a prefix for reading only says so by listing it
-under <code>read</code> alone.</p>
+<p><code>resources</code> lists the URI patterns the node serves under each operation, matched
+as in 2.3 (<code>**</code> alone means any URI). It is the discovery surface: a caller
+reads it to learn where it may write, read or subscribe. A node that serves a
+pattern for reading only says so by listing it under <code>read</code> alone.</p>
 <p><code>status</code> is what makes something a node. A thing that only receives, only reads
 or only observes is still a node as long as it also answers <code>status</code>.</p>
 <h2 id="protocol-3-uris-and-locators"><a href="#protocol-3-uris-and-locators">3. URIs and locators</a></h2>
@@ -265,7 +265,9 @@ which wire codec, it speaks.</li>
 <li><strong>What <code>accepted: true</code> promises.</strong> Stored, or accepted for storing? Applied
 as a whole batch, or output by output? Today the reference <code>Rig</code> answers once
 its programs have accepted an output and before its connections have stored
-it, so a caller that needs certainty reads the output back.</li>
+it. A local caller can wait on the operation handle; over HTTP an operator
+can now choose an answer that waits (<code>b3nd-move</code>, <code>ack: &quot;settled&quot;</code>). The
+protocol should say which of the two <code>accepted</code> means.</li>
 <li><strong>Deleting.</strong> The <code>b3nd-save</code> stores delete on <code>receive([[uri, null]])</code>. Is
 that part of the protocol, or a convention of one family of nodes?</li>
 <li><strong>The shape of a miss.</strong> <code>undefined</code> in process, <code>null</code> over HTTP. One should
@@ -393,7 +395,7 @@ url-list          ABZtdXRhYmxlOi8vb3Blbi9ub3Rlcy8x
 <tr>
 <td><code>resources</code></td>
 <td><code>{ read?: string[], observe?: string[], receive?: string[] }</code></td>
-<td>optional, URI prefixes served per operation</td>
+<td>optional, URI patterns served per operation</td>
 </tr>
 <tr>
 <td><code>details</code></td>
@@ -412,6 +414,10 @@ operator MAY merge extra top-level fields into the object.</p>
 <p><code>resources</code> is the discovery surface. A client that wants to know where it may
 write looks for a prefix under <code>receive</code>; one that wants live updates looks for
 a prefix present under both <code>receive</code> and <code>observe</code>.</p>
+<p>The entries are patterns, matched segment by segment as on <code>observe</code> (section
+6): <code>**</code> alone means any URI, and <code>mutable://open/notes/**</code> means anything under
+that path. A caller tests a URI against them as patterns; comparing them as
+literal prefixes fails.</p>
 <p>Example, from a node with one in-memory bytes store:</p>
 <pre><code class="language-json">{
   &quot;status&quot;: &quot;healthy&quot;,
@@ -437,6 +443,12 @@ per output, in request order:</p>
 <p><code>accepted</code> is required. <code>error</code> is a string present when a node refuses an
 output. <code>errorDetail</code> MAY carry a structured form. A <code>200</code> therefore does not
 mean every output was accepted; the client MUST read each result.</p>
+<p><strong>When the answer is given</strong> is the operator&#39;s choice (<code>httpApi</code>&#39;s <code>ack</code>
+option). With <code>&quot;pipeline&quot;</code>, the default, a node answers once its programs have
+accepted or refused each output; a rig hands the output to its stores after
+that, so <code>accepted: true</code> does not yet mean stored. With <code>&quot;settled&quot;</code> the node
+answers once every connection has answered, and <code>accepted: true</code> means every
+connection the output went to accepted it.</p>
 <p>Worked example, writing <code>{&quot;text&quot;:&quot;hi&quot;}</code> to the URI above:</p>
 <pre><code>POST /api/v1/receive?u=ABZtdXRhYmxlOi8vb3Blbi9ub3Rlcy8x
 body   00 00 00 0d 7b 22 74 65 78 74 22 3a 22 68 69 22 7d
@@ -495,6 +507,11 @@ on <code>observe</code> take no <code>fn=</code>.</p>
 <p>A frame boundary carries no meaning: one <code>receive</code> of two outputs may arrive as
 one frame or as two. The stream has no heartbeat, so a quiet subscription and a
 dead connection look the same to the caller.</p>
+<p>Each subscription holds one connection open for as long as it lasts. Browsers
+allow about six HTTP/1.1 connections to one host, shared by every tab, so a page
+that keeps one subscription per tab stalls when the sixth tab opens: the next
+<code>read</code> never leaves the browser. Serve the node over HTTP/2, share one
+subscription between tabs, or poll.</p>
 <p>Nothing is replayed: a caller sees changes from the moment it subscribed.</p>
 <h2 id="http-7-errors"><a href="#http-7-errors">7. Errors</a></h2>
 <p>Two channels, and they do not overlap.</p>
@@ -587,6 +604,9 @@ stored, <code>ls</code> on <code>notes</code> answers <code>notes/1</code> only.
 </ul>
 <p>On <code>read</code>, a locator containing a wildcard (<code>*</code>, <code>?</code> or <code>**</code>) MUST name its
 function with <code>fn=</code>. This does not apply to <code>observe</code> (section 6).</p>
+<p>To keep a list, write one URI per item and name it so that sorting gives the
+order wanted, for example a timestamp and a random suffix. One URI holding the
+whole list loses writes when two callers add at once.</p>
 <p>The usual way to load everything under a prefix is two steps: list with
 <code>format=uris</code>, then read the URIs. Section 9, gap 3, is why.</p>
 <h3 id="http-8-3-identity-signatures-permissions">8.3 Identity, signatures, permissions</h3>
@@ -623,9 +643,11 @@ surfaces.</li>
 <li><strong>Grammar errors surface as <code>500</code></strong> in the released packages, although the
 caller caused them. From the next releases a node marks such an error with
 <code>code: &quot;INVALID_URI&quot;</code> and the HTTP dispatcher answers <code>400</code>.</li>
-<li><strong>What <code>accepted: true</code> promises is undefined.</strong> The binding does not say
-whether it means stored or only accepted for storing, nor whether a batch is
-applied as a whole.</li>
+<li><strong>By default <code>accepted: true</code> does not mean stored.</strong> A rig answers before
+its connections have, so a write a store then refuses still reads as
+accepted. From the next release an operator can choose <code>ack: &quot;settled&quot;</code>
+(section 4) on the HTTP transport. The default is unchanged, a caller cannot
+tell from the node which one it got, and a batch is not applied as a whole.</li>
 <li><strong>The reference client blurs the two error channels on <code>receive</code>.</strong> On a
 non-2xx answer <code>HttpClient</code> returns <code>accepted: false</code> for every output
 instead of throwing, so a wire failure reads as a refusal.</li>
@@ -633,6 +655,9 @@ instead of throwing, so a wire failure reads as a refusal.</li>
 returns <code>notes/alice2/1</code> as well as <code>notes/alice/1</code>. A caller that copies or
 exports &quot;everything under a prefix&quot; without a trailing slash takes its
 neighbour&#39;s outputs with it.</li>
+<li><strong>A node&#39;s limits have no standard place.</strong> A payload cap, a batch cap or an
+expiry can only go in the free-form <code>details</code>, so a caller learns of them by
+reading a key no document names, or by being refused.</li>
 </ol>
 <h2 id="http-10-checking-a-node"><a href="#http-10-checking-a-node">10. Checking a node</a></h2>
 <pre><code>deno run --allow-net conformance/run.ts http://127.0.0.1:9942
