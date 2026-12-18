@@ -406,7 +406,7 @@
           <p class="move-note" id="move-note"></p>
         </div>
         <p class="move-how">Move copies every output under your prefix to the other node, reads each one back from there, compares the bytes, and only then switches the app.</p>
-        <p class="move-limit">A move ends by asking the old node to remove its copy. The browser node and this site's node do. A node on today's released packages cannot be sent a delete over HTTP yet, so it keeps its copy.</p>
+        <p class="move-limit">A move ends by asking the old node to stop serving its copy. b3nd has no delete: a sender cannot make a node forget, so each node says what it takes as a retraction, and all anyone can check is that a read then misses. The browser node and this site's node each have one. A node that names none keeps serving its copy.</p>
         <div id="move-result" role="status"></div>
       </section>
 

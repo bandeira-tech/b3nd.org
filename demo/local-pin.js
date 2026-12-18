@@ -3,7 +3,7 @@
 // No dependencies, no build step. It keeps outputs in localStorage and
 // answers the same four functions as a node reached over HTTP (./pin.js):
 //
-//   receive(outputs)          -> Promise<{accepted, error?}[]>   (a null payload deletes)
+//   receive(outputs)          -> Promise<{accepted, error?}[]>   (this node's agreement: a null payload takes a URI back)
 //   read(locators)            -> Promise<[locator, payload][]>
 //   observe(locators, signal) -> AsyncIterable<string[]>
 //   status()                  -> Promise<{status, ...}>
@@ -166,14 +166,15 @@ export function localPin(options = {}) {
           throw new TypeError("Output URI must be a non-empty string");
         }
         if (payload !== null && !(payload instanceof Uint8Array)) {
-          throw new TypeError("Payload must be bytes, or null to delete");
+          throw new TypeError("Payload must be bytes, or null to take the URI back");
         }
       }
       return outputs.map(([uri, payload]) => {
         try {
           const area = storage();
           const key = recordKey + uri;
-          // A null payload deletes, as it does on the stores this mirrors.
+          // This node's agreement with its callers: a null payload takes the
+          // URI back. In process that can be said; over HTTP it cannot.
           if (payload === null) {
             area.removeItem(key);
             for (const hear of hubFor(area)) hear(key);

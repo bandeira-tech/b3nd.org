@@ -143,6 +143,13 @@ outputs. The node answers with exactly one result per output, in the same order:
 refuse others. What a node does with an accepted output is its role: a store
 persists it, an audit node appends it, a forwarder passes it on, a sender hands
 it to an outside service.</p>
+<p>There is no delete. A sender cannot make a node forget an output, and cannot
+check that it has. Removing is therefore an agreement between the parties, and
+it travels through <code>receive</code> like everything else: an output that both sides
+read as &quot;stop serving this URI&quot;. It can be a payload that nullifies the URI (the
+<code>b3nd-save</code> stores take <code>[uri, null]</code> that way in process), a URI whose scheme
+or path means retraction, or whatever the protocol built on top defines. The
+most a caller can then observe is that a <code>read</code> misses.</p>
 <h3 id="protocol-2-2-read">2.2 <code>read</code></h3>
 <p>The caller hands over a list of locators (section 3). The node answers with
 exactly one output per locator, in the same order. The first element of each
@@ -240,6 +247,10 @@ application or to the other connections.</p>
 <td>the application and the protocol built on top</td>
 </tr>
 <tr>
+<td>Removing an output</td>
+<td>the parties: an agreement carried by <code>receive</code> (2.1)</td>
+</tr>
+<tr>
 <td>Identity, signatures, encryption, access rules</td>
 <td><code>b3nd-canon</code> and the protocols that use it</td>
 </tr>
@@ -281,9 +292,9 @@ its programs have accepted an output and before its connections have stored
 it. A local caller can wait on the operation handle; over HTTP an operator
 can now choose an answer that waits (<code>b3nd-move</code>, <code>ack: &quot;settled&quot;</code>). The
 protocol should say which of the two <code>accepted</code> means.</li>
-<li><strong>Deleting.</strong> The <code>b3nd-save</code> stores delete on <code>receive([[uri, null]])</code>. Is
-that part of the protocol, or a convention of one family of nodes? The HTTP
-binding can now carry it (<code>b3nd-move</code>, unreleased); the question stands.</li>
+<li><em>Settled.</em> Deleting is not an operation of the protocol and no binding
+carries one. It is an agreement between the parties, sent through <code>receive</code>
+(section 2.1). The number is kept so the others do not move.</li>
 <li><strong>The shape of a miss.</strong> <code>undefined</code> in process, <code>null</code> over HTTP. One should
 be chosen.</li>
 <li><strong>Observing from a point in the past.</strong> There is no cursor, so an observer
@@ -465,21 +476,18 @@ accepted or refused each output; a rig hands the output to its stores after
 that, so <code>accepted: true</code> does not yet mean stored. With <code>&quot;settled&quot;</code> the node
 answers once every connection has answered, and <code>accepted: true</code> means every
 connection the output went to accepted it.</p>
-<p><strong>A second body form, for deletes.</strong> The bytes-list cannot say &quot;no payload&quot;. A
-batch that deletes is sent as an outputs-frame (section 5) instead:</p>
-<pre><code>POST /api/v1/receive?u=&lt;url-list of URIs&gt;
-Content-Type: application/vnd.b3nd.outputs-frame
-
-&lt;outputs-frame, one slot per output&gt;
-</code></pre>
-<p>The frame&#39;s URIs MUST equal the <code>u</code> list, in order, so whatever decides on <code>u</code>
-decides on what the body says. A slot under <code>flag = 1</code> is a payload to store. A
-slot under <code>flag = 0</code> MUST be <code>null</code> (the JSON text <code>null</code>, or zero length),
-which the <code>b3nd-save</code> stores read as a delete; any other JSON is malformed.</p>
-<p>Taking this form is the operator&#39;s choice, because it lets a remote caller
-remove outputs, which the bytes-only body never could
-(<code>httpOutputsFrame({ deletes: true })</code>). A node that does not take it answers
-<code>400</code>. The form is new in draft 0 and not in a release yet (section 9, gap 2).</p>
+<p><strong>There is no delete.</strong> A caller cannot make a node forget an output, and cannot
+check that it has. So the binding has one body form, it carries bytes, and it
+has no way to say &quot;no payload&quot;. Removing is an agreement between the caller and
+the node, and it travels as an ordinary <code>receive</code>: an output both sides read as
+&quot;stop serving this URI&quot;. The agreement can sit in the payload (two parties that
+store JSON may agree that the value <code>null</code> nullifies a URI), in the URI (an
+output sent to <code>retract://…</code> withdraws the same path under another scheme), or
+anywhere else a protocol on top puts it. A node keeps its side in a program and
+a handler, and the wire does not change. Both spellings are run over this
+binding in <code>src/http/removal-by-agreement.test.ts</code>.</p>
+<p>What the caller can observe afterwards is a <code>read</code> that misses. An empty payload
+is not a removal: it is stored and read back as empty bytes (section 5).</p>
 <p>Worked example, writing <code>{&quot;text&quot;:&quot;hi&quot;}</code> to the URI above:</p>
 <pre><code>POST /api/v1/receive?u=ABZtdXRhYmxlOi8vb3Blbi9ub3Rlcy8x
 body   00 00 00 0d 7b 22 74 65 78 74 22 3a 22 68 69 22 7d
@@ -661,20 +669,16 @@ client has to be told which one a node speaks.</p>
 <p>Observed on 2026-12-18 against two nodes on released packages: one run by <code>bnd</code>
 0.5.1 (<code>b3nd-core</code> 0.26.1, <code>b3nd-save</code> 0.14.0 and the <code>b3nd-move</code> 0.20 line that
 CLI pins), and the <code>b3nd-free</code> Cloudflare image on <code>b3nd-move</code> 0.21.0. The
-conformance runner checks the ones it can see from outside (1, 2, 3, 4, 6, 9,
-11, 12 and 13) and reports each as a gap, not a failure.</p>
+conformance runner checks the ones it can see from outside (1, 3, 4, 6, 9, 11,
+12 and 13) and reports each as a gap, not a failure.</p>
 <ol>
 <li><strong>A released node does not say which codec or version it speaks.</strong> <code>status()</code>
 in <code>b3nd-move</code> 0.21.0 carries neither. From the next release <code>httpApi</code> adds
 <code>wire</code>, for example <code>{&quot;binding&quot;:&quot;b3nd-http/draft-0&quot;,&quot;codec&quot;:&quot;outputs-frame&quot;}</code>
 (section 3). The other transports do not yet.</li>
-<li><strong>A released node cannot be sent a delete.</strong> In process,
-<code>receive([[uri, null]])</code> deletes by convention. The bytes-list receive body
-carries bytes only, so <code>null</code> had no representation and a caller could not
-remove what it wrote. The frame form of the body (section 4) carries it, from
-the next release and when the operator turns it on; a released node answers
-it with <code>400</code>. A node does not announce whether it takes the frame form, so a
-caller finds out by sending one.</li>
+<li><em>Withdrawn.</em> This entry read &quot;a released node cannot be sent a delete&quot;. It is
+not a gap: the binding has no delete, and removing is an agreement carried by
+<code>receive</code> (section 4). The number is kept so the others do not move.</li>
 <li><strong>Full-format listings corrupt byte payloads.</strong> <code>?fn=ls</code> and <code>?fn=find</code>
 without <code>format=uris</code> return outputs nested inside one JSON slot, and each
 nested byte payload arrives as an index-keyed object (<code>{&quot;0&quot;:123,&quot;1&quot;:34,…}</code>).
@@ -857,8 +861,11 @@ were also given this recipe, and built a shared checklist and a guestbook.</p>
 <li><strong>Privacy.</strong> A node that accepts anyone&#39;s writes lets anyone read them.
 Signing, encryption and access rules live above this layer, in <code>b3nd-canon</code>,
 and are not covered by this recipe.</li>
-<li><strong>A guaranteed delete.</strong> A node on the released packages cannot be sent one
-over HTTP (binding document, section 9, gap 2).</li>
+<li><strong>A delete.</strong> There is none in the protocol, on purpose: a sender cannot make
+a node forget, or check that it has. If your app needs items to go away, agree
+with the node on an output that means &quot;stop serving this&quot; and send it with
+<code>receive</code> (binding document, section 4), or write a value your own app reads
+as removed. On a node you do not run, ask its operator what it takes.</li>
 <li><strong>History.</strong> An observer that was away does not learn what it missed.</li>
 <li><strong>Durability you can ask about.</strong> A node does not say how long it keeps
 outputs or whether they survive a restart, except in its own free-form
@@ -947,8 +954,9 @@ server from this package. <code>bnd</code> does not use them yet: it pins the re
 <li><strong><code>mcpJsonOverBytes()</code></strong> (<code>./codecs/mcp</code>): the same translation as the rig
 above, at the transport&#39;s edge. A JSON payload is stored as its JSON bytes,
 stored JSON bytes are read back as JSON, other bytes as
-<code>{ &quot;$bytes&quot;: &quot;&lt;base64&gt;&quot; }</code>, and an explicit <code>null</code> still deletes (a message
-with no payload is refused). It gives up byte identity; <code>mcpResourcePerSlot</code>
+<code>{ &quot;$bytes&quot;: &quot;&lt;base64&gt;&quot; }</code>, and an explicit <code>null</code> is handed on as <code>null</code> (a
+message with no payload is refused); what a node makes of it is that node&#39;s
+agreement with its callers. It gives up byte identity; <code>mcpResourcePerSlot</code>
 keeps it.</li>
 <li><strong><code>ack: &quot;settled&quot;</code></strong> on <code>buildMcpServer</code> / <code>mcpHttpApi</code>: <code>b3nd_receive</code>
 answers once every connection has answered, so <code>accepted: true</code> means stored.

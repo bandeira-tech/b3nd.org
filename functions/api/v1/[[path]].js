@@ -7,9 +7,7 @@
  * so "anyone can implement a node" is a thing you can run, not a claim.
  *
  *   GET  /api/v1/status
- *   POST /api/v1/receive?u=<url-list>   body: bytes-list(4) of payloads, or an
- *                                       outputs-frame when a payload is null
- *                                       (a delete)
+ *   POST /api/v1/receive?u=<url-list>   body: bytes-list(4) of payloads
  *   POST /api/v1/read?u=<url-list>      response: outputs-frame
  *   POST /api/v1/observe                501 — this node does not observe
  *
@@ -23,6 +21,12 @@
  *   - payloads are capped, batches are capped;
  *   - everything expires a day after it was written;
  *   - a listing must sit inside one space, never at the shared root.
+ *
+ * There is no delete in the protocol: a sender cannot make a node forget.
+ * This node has its own agreement instead, and says so in status(): any
+ * output sent to retract://open/<path> stops it serving
+ * mutable://open/<path>. That is this node's word, carried by an ordinary
+ * receive; all a caller can check is that a read then misses.
  * It has no authentication: whoever knows a space's address can read and
  * change what is in it. The random id in that address is all that keeps
  * two visitors apart.
@@ -35,18 +39,20 @@
  */
 
 const ACCEPTS = ["mutable://open/b3nd-demo/", "mutable://open/b3nd-conformance/"];
+// This node's agreement for taking an output back: the same URI under
+// another scheme. The payload of a retraction is not read.
+const RETRACT_SCHEME = "retract";
+const STORED_SCHEME = "mutable";
 const MAX_PAYLOAD_BYTES = 16 * 1024;
 const MAX_BATCH = 64;
 const MAX_URI_BYTES = 480; // KV keys cap at 512 bytes
 const MAX_LISTED = 1000;
 const MAX_ROWS = 5000; // the whole node; writes are refused past it
 const MAX_LOCATORS = 64; // per read: each one is a query
-// A receive body can hold MAX_BATCH payloads, their URIs (frame form) and
-// their length prefixes. Anything larger is refused before it is read.
-const MAX_BODY_BYTES = MAX_BATCH * (MAX_PAYLOAD_BYTES + MAX_URI_BYTES + 16);
+// A receive body can hold MAX_BATCH payloads and their length prefixes.
+// Anything larger is refused before it is read.
+const MAX_BODY_BYTES = MAX_BATCH * (MAX_PAYLOAD_BYTES + 16);
 const TTL_SECONDS = 24 * 60 * 60;
-
-const OUTPUTS_FRAME_TYPE = "application/vnd.b3nd.outputs-frame";
 
 const te = new TextEncoder();
 const td = new TextDecoder("utf-8", { fatal: true });
@@ -112,7 +118,13 @@ function status(env) {
     ...(ok ? {} : { message: "This deployment has no store bound" }),
     schema: ["sqlite:bytes"],
     fns: ["read", "ls", "find", "count"],
-    resources: { read: patterns, receive: patterns },
+    resources: {
+      read: patterns,
+      receive: [
+        ...patterns,
+        ...patterns.map((p) => p.replace(`${STORED_SCHEME}:`, `${RETRACT_SCHEME}:`)),
+      ],
+    },
     // Proposed in protocol draft 0, section 8.1: a node names what it speaks.
     wire: { binding: "b3nd-http/draft-0", codec: "outputs-frame" },
     details: {
@@ -122,6 +134,14 @@ function status(env) {
         batch: MAX_BATCH,
         locatorsPerRead: MAX_LOCATORS,
         expiresAfterSeconds: TTL_SECONDS,
+      },
+      // Not part of the protocol, which has no delete. This is what this
+      // node and its callers agree on.
+      retract: {
+        scheme: RETRACT_SCHEME,
+        about: `To ask this node to stop serving ${STORED_SCHEME}://<path>, send any ` +
+          `output to ${RETRACT_SCHEME}://<path>. The payload is not read. The node ` +
+          "answers accepted and from then on answers a read of the original URI with a miss.",
       },
     },
   };
@@ -133,11 +153,8 @@ async function receive(db, uris, request) {
   if (body.length > MAX_BODY_BYTES) {
     throw new WireError(413, `Body exceeds ${MAX_BODY_BYTES} bytes`);
   }
-  // Two body forms. The bytes-list carries bytes only. The frame carries a
-  // flag per slot, so a slot can be null: a delete.
-  const framed = (request.headers.get("content-type") ?? "").split(";")[0]
-    .trim().toLowerCase() === OUTPUTS_FRAME_TYPE;
-  const payloads = framed ? decodeFramedPayloads(body, uris) : decodeBytesList(body, 4);
+  // One body form: a bytes-list. It carries bytes and nothing else.
+  const payloads = decodeBytesList(body, 4);
   if (payloads.length !== uris.length) {
     throw new WireError(
       400,
@@ -148,8 +165,14 @@ async function receive(db, uris, request) {
     throw new WireError(400, `Batch exceeds ${MAX_BATCH} outputs`);
   }
   const now = Math.floor(Date.now() / 1000);
+  // A retraction names the output it takes back: same path, other scheme.
+  const targets = uris.map((uri) =>
+    uri.startsWith(`${RETRACT_SCHEME}://`)
+      ? STORED_SCHEME + uri.slice(RETRACT_SCHEME.length)
+      : null
+  );
   const results = uris.map((uri, i) => {
-    const refusal = refuse(uri, payloads[i]);
+    const refusal = refuse(targets[i] ?? uri, payloads[i]);
     return refusal ? { accepted: false, error: refusal } : { accepted: true };
   });
   if (!results.some((r) => r.accepted)) return json(results, 200);
@@ -174,18 +197,18 @@ async function receive(db, uris, request) {
     if (!results[i].accepted) return;
     slots.push(i);
     statements.push(
-      payloads[i] === null
-        ? drop.bind(uri)
+      targets[i]
+        ? drop.bind(targets[i])
         // A copy: the slot is a view into the request body.
         : put.bind(uri, payloads[i].slice().buffer, now + TTL_SECONDS, MAX_ROWS),
     );
   });
   // One transaction, in order. Each statement says how many rows it
-  // changed, so `accepted: true` below means stored (or, for a delete,
-  // gone), and a put the cap turned away says so.
+  // changed, so `accepted: true` below means stored (or, for a
+  // retraction, no longer served), and a put the cap turned away says so.
   const done = await db.batch(statements);
   slots.forEach((i, k) => {
-    if (payloads[i] !== null && done[k]?.meta?.changes === 0) {
+    if (!targets[i] && done[k]?.meta?.changes === 0) {
       results[i] = { accepted: false, error: "This demo node is full; try again later" };
     }
   });
@@ -198,7 +221,6 @@ function refuse(uri, payload) {
   }
   if (/[*?#]/.test(uri)) return "A URI cannot contain *, ? or #";
   if (uri.endsWith("/")) return "A URI cannot end with /";
-  if (payload === null) return null; // a delete
   if (te.encode(uri).length > MAX_URI_BYTES) {
     return `URI exceeds ${MAX_URI_BYTES} bytes`;
   }
@@ -321,46 +343,6 @@ function decodeBytesList(buf, lenSize) {
     if (slots.length > 1024) throw new WireError(400, "List exceeds 1024 slots");
   }
   return slots;
-}
-
-/**
- * A receive body in frame form: slot = flag, uri, payload. Bytes stay
- * bytes; a zero-length JSON slot is null. This node stores bytes only, so
- * any other JSON payload is a wire error. The frame's URIs must equal ?u=.
- */
-function decodeFramedPayloads(buf, uris) {
-  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  const payloads = [];
-  let off = 0;
-  while (off < buf.length) {
-    if (off + 3 > buf.length) throw new WireError(400, "Truncated slot");
-    const flag = buf[off];
-    const uriLen = view.getUint16(off + 1, false);
-    if (off + 7 + uriLen > buf.length) throw new WireError(400, "Truncated slot");
-    let uri;
-    try {
-      uri = td.decode(buf.subarray(off + 3, off + 3 + uriLen));
-    } catch {
-      throw new WireError(400, "Invalid UTF-8 in URI");
-    }
-    const len = view.getUint32(off + 3 + uriLen, false);
-    const start = off + 7 + uriLen;
-    if (start + len > buf.length) throw new WireError(400, "Truncated payload");
-    if (uri !== uris[payloads.length]) {
-      throw new WireError(400, "The frame's URIs do not match the ?u= list");
-    }
-    if (flag === 1) payloads.push(buf.subarray(start, start + len));
-    else if (flag === 0 && (len === 0 || isNullText(buf, start, len))) payloads.push(null);
-    else throw new WireError(400, "This node stores bytes: a payload is bytes or null");
-    off = start + len;
-  }
-  return payloads;
-}
-
-/** The JSON text `null`: how current b3nd encoders write "no payload". */
-function isNullText(buf, start, len) {
-  return len === 4 && buf[start] === 0x6e && buf[start + 1] === 0x75 &&
-    buf[start + 2] === 0x6c && buf[start + 3] === 0x6c;
 }
 
 function decodeUrlList(param) {

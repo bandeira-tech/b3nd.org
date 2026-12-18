@@ -155,8 +155,9 @@ function decodeNote(payload) {
 // Copy every output under a prefix from one node to another, then prove
 // it: read each one back from the destination and compare the bytes.
 // It asks for uris only and reads each one, never a listing with
-// payloads inside it. There is no delete in here, because the default
-// HTTP binding has no way to carry one.
+// payloads inside it. There is no delete in here, because the protocol
+// has none: what happens to the old copy is settled after the move, by
+// whatever the old node and this page agreed (see retractionFor).
 
 async function move(from, to, prefix, report) {
   const [[, found]] = await from.read([`${prefix}?fn=find&format=uris`]);
@@ -319,6 +320,7 @@ const nodes = {
   local: { key: "local", name: "this browser", tag: "browser" },
   http: { key: "http", name: "a node over HTTP", tag: "http" },
 };
+const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const otherOf = (key) => (key === "local" ? nodes.http : nodes.local);
 
 let selected = prefs.get("b3nd-demo.selected") === "http" ? "http" : "local";
@@ -617,6 +619,21 @@ function renderMoveResult(summary, rows, bad = false) {
   $("move-result").replaceChildren(...kids);
 }
 
+// There is no delete in b3nd: a sender cannot make a node forget, or check
+// that it has. What two parties can do is agree on an output that means
+// "stop serving this", and each node has its own. The browser node lives
+// in this page's process, where a payload can be null, and takes that. A
+// node over HTTP says in its status() what it takes; this page knows the
+// one spelling this site's node uses (the same URI under another scheme).
+// A node that names none keeps serving its copy.
+function retractionFor(node) {
+  if (node.key === "local") return (uri) => [uri, null];
+  const scheme = node.serves?.details?.retract?.scheme;
+  if (typeof scheme !== "string" || !/^[a-z][a-z0-9+.-]*$/.test(scheme)) return null;
+  const moved = new TextEncoder().encode("moved");
+  return (uri) => [uri.replace(/^[^:]+:/, `${scheme}:`), moved];
+}
+
 async function runMove() {
   if (moving) return;
   const from = nodes[selected];
@@ -634,11 +651,13 @@ async function runMove() {
       summary = `There is nothing under your prefix on ${from.name}, so nothing was copied. Add a note first.`;
     } else if (failed === 0) {
       attach(to.key);
-      // A move ends by asking the old node to remove its copy. A node
-      // answers for itself: one that cannot take a delete keeps the copy.
-      let removed = 0;
+      // A move ends by asking the old node to stop serving its copy, in
+      // the words that node and this page agreed on. All this page can
+      // then see is whether a read of each one misses.
+      const retract = retractionFor(from);
+      let retracted = 0;
       try {
-        for (const group of chunks(rows, BATCH)) {
+        for (const group of retract ? chunks(rows, BATCH) : []) {
           // Only what the old node still holds exactly as it was copied.
           // An output that changed since was never copied, and stays.
           const now = await from.tapped.read(group.map((row) => row.uri));
@@ -646,28 +665,30 @@ async function runMove() {
             now[i]?.[1] instanceof Uint8Array && sameBytes(now[i][1], row.bytes)
           );
           if (same.length === 0) continue;
-          const answers = await from.tapped.receive(same.map((row) => [row.uri, null]));
+          const answers = await from.tapped.receive(same.map((row) => retract(row.uri)));
           const left = await from.tapped.read(same.map((row) => row.uri));
           same.forEach((_, i) => {
-            if (answers[i]?.accepted && left[i]?.[1] === null) removed++;
+            if (answers[i]?.accepted && left[i]?.[1] === null) retracted++;
           });
         }
       } catch {
-        // refused on the wire: nothing was removed
+        // refused on the wire: the old node still serves its copy
       }
-      const after = removed === rows.length
-        ? `The old copy on ${from.name} was then removed.`
-        : removed === 0
-        ? `The old node (${from.name}) does not take a delete yet, so its copy is still there.`
-        : `${removed} of ${rows.length} were removed from ${from.name}; the rest are still there.`;
+      const after = !retract
+        ? `${cap(from.name)} names no way to take outputs back, so it still serves its copy.`
+        : retracted === rows.length
+        ? `${cap(from.name)} was then asked to stop serving its copy, and now answers a miss for each.`
+        : retracted === 0
+        ? `${cap(from.name)} was asked to stop serving its copy and still serves it.`
+        : `${cap(from.name)} stopped serving ${retracted} of ${rows.length}; it still serves the rest.`;
       summary = `${plural(rows.length, "output")} copied to ${to.name}, read back from there, and equal byte for byte. ` +
         `The app now runs on ${to.name}. ${after}`;
     } else {
-      summary = `${failed} of ${plural(rows.length, "output")} did not verify on ${to.name}, so the app stays on ${from.name}. Nothing was removed.`;
+      summary = `${failed} of ${plural(rows.length, "output")} did not verify on ${to.name}, so the app stays on ${from.name}, which still serves every one.`;
       bad = true;
     }
   } catch (error) {
-    summary = `The move stopped: ${error?.message ?? error}. The app stays on ${from.name}. Nothing was removed.`;
+    summary = `The move stopped: ${error?.message ?? error}. The app stays on ${from.name}, which still serves its copy.`;
     bad = true;
     for (const row of rows) {
       if (row.state === "waiting") Object.assign(row, { state: "failed", detail: "not verified: the move stopped first" });
