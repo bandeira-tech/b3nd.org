@@ -639,9 +639,11 @@ access live above this layer (<code>b3nd-canon</code>).</p>
 package also ships <code>httpNdjson</code>. The codec is the operator&#39;s choice, and a
 client has to be told which one a node speaks.</p>
 <h2 id="http-9-known-gaps"><a href="#http-9-known-gaps">9. Known gaps</a></h2>
-<p>Observed against <code>b3nd-core</code> 0.26.1, <code>b3nd-move</code> 0.21.0 and <code>b3nd-save</code> 0.14.0
-on 2026-12-18. The conformance runner checks the ones it can see from outside
-(1, 2, 3, 4, 6, 9, 11 and 12) and reports each as a gap, not a failure.</p>
+<p>Observed on 2026-12-18 against two nodes on released packages: one run by <code>bnd</code>
+0.5.1 (<code>b3nd-core</code> 0.26.1, <code>b3nd-save</code> 0.14.0 and the <code>b3nd-move</code> 0.20 line that
+CLI pins), and the <code>b3nd-free</code> Cloudflare image on <code>b3nd-move</code> 0.21.0. The
+conformance runner checks the ones it can see from outside (1, 2, 3, 4, 6, 9, 11
+and 12) and reports each as a gap, not a failure.</p>
 <ol>
 <li><strong>A released node does not say which codec or version it speaks.</strong> <code>status()</code>
 in <code>b3nd-move</code> 0.21.0 carries neither. From the next release <code>httpApi</code> adds

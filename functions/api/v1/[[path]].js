@@ -135,8 +135,8 @@ async function receive(db, uris, request) {
   }
   // Two body forms. The bytes-list carries bytes only. The frame carries a
   // flag per slot, so a slot can be null: a delete.
-  const framed = (request.headers.get("content-type") ?? "").toLowerCase()
-    .startsWith(OUTPUTS_FRAME_TYPE);
+  const framed = (request.headers.get("content-type") ?? "").split(";")[0]
+    .trim().toLowerCase() === OUTPUTS_FRAME_TYPE;
   const payloads = framed ? decodeFramedPayloads(body, uris) : decodeBytesList(body, 4);
   if (payloads.length !== uris.length) {
     throw new WireError(
@@ -152,35 +152,43 @@ async function receive(db, uris, request) {
     const refusal = refuse(uri, payloads[i]);
     return refusal ? { accepted: false, error: refusal } : { accepted: true };
   });
+  if (!results.some((r) => r.accepted)) return json(results, 200);
+
+  // Expired rows go first, on their own: inside the transaction below, a
+  // full database would roll the purge back together with the writes.
+  await db.prepare("DELETE FROM outputs WHERE expires <= ?1").bind(now).run();
+
+  // The size cap lives inside the write itself, so two requests racing at
+  // the limit cannot both get in: a new uri is stored only while the table
+  // is under the cap; a uri that is already there may always be rewritten.
   const put = db.prepare(
-    "INSERT INTO outputs (uri, payload, expires) VALUES (?1, ?2, ?3) " +
+    "INSERT INTO outputs (uri, payload, expires) SELECT ?1, ?2, ?3 " +
+      "WHERE (SELECT COUNT(*) FROM outputs) < ?4 " +
+      "OR EXISTS (SELECT 1 FROM outputs WHERE uri = ?1) " +
       "ON CONFLICT(uri) DO UPDATE SET payload = excluded.payload, expires = excluded.expires",
   );
   const drop = db.prepare("DELETE FROM outputs WHERE uri = ?1");
-  const writes = uris.flatMap((uri, i) =>
-    !results[i].accepted
-      ? []
-      : payloads[i] === null
-      ? [drop.bind(uri)]
-      // A copy: the slot is a view into the request body.
-      : [put.bind(uri, payloads[i].slice().buffer, now + TTL_SECONDS)]
-  );
-  if (writes.length > 0) {
-    // Expired rows go first, on their own: if the purge shared the
-    // transaction, a full database would roll it back with the writes.
-    await db.prepare("DELETE FROM outputs WHERE expires <= ?1").bind(now).run();
-    const adds = results.filter((r, i) => r.accepted && payloads[i] !== null).length;
-    if (adds > 0) {
-      const { n } = await db.prepare("SELECT COUNT(*) AS n FROM outputs").first();
-      if (n + adds > MAX_ROWS) {
-        const full = { accepted: false, error: "This demo node is full; try again later" };
-        return json(results.map((r, i) => (r.accepted && payloads[i] !== null ? full : r)), 200);
-      }
+  const slots = [];
+  const statements = [];
+  uris.forEach((uri, i) => {
+    if (!results[i].accepted) return;
+    slots.push(i);
+    statements.push(
+      payloads[i] === null
+        ? drop.bind(uri)
+        // A copy: the slot is a view into the request body.
+        : put.bind(uri, payloads[i].slice().buffer, now + TTL_SECONDS, MAX_ROWS),
+    );
+  });
+  // One transaction, in order. Each statement says how many rows it
+  // changed, so `accepted: true` below means stored (or, for a delete,
+  // gone), and a put the cap turned away says so.
+  const done = await db.batch(statements);
+  slots.forEach((i, k) => {
+    if (payloads[i] !== null && done[k]?.meta?.changes === 0) {
+      results[i] = { accepted: false, error: "This demo node is full; try again later" };
     }
-    // One transaction: the accepted outputs of a batch are stored together
-    // or not at all, and `accepted: true` here means stored.
-    await db.batch(writes);
-  }
+  });
   return json(results, 200);
 }
 
