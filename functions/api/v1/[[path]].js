@@ -21,7 +21,11 @@
  * It is a demo node and it says so in status():
  *   - it only accepts URIs under the prefixes in ACCEPTS;
  *   - payloads are capped, batches are capped;
- *   - everything expires a day after it was written.
+ *   - everything expires a day after it was written;
+ *   - a listing must sit inside one space, never at the shared root.
+ * It has no authentication: whoever knows a space's address can read and
+ * change what is in it. The random id in that address is all that keeps
+ * two visitors apart.
  * The binding is declared for preview deployments only (wrangler.toml), so
  * a production deployment answers `unhealthy` until someone decides
  * otherwise.
@@ -209,7 +213,15 @@ async function read(db, locators) {
     if (fn !== "ls" && fn !== "find" && fn !== "count") {
       throw new WireError(400, `Unknown read function: ${fn}`);
     }
-    const uris = await list(db, uri.replace(/\/+$/, "") + "/", fn === "ls", now);
+    const prefix = uri.replace(/\/+$/, "") + "/";
+    // A listing must sit inside one space: an accepted prefix plus at
+    // least one more segment. Listing the shared root would hand anyone
+    // every space on the node, and the random id in a space's address is
+    // the only thing that keeps two visitors apart.
+    if (!ACCEPTS.some((p) => prefix.startsWith(p) && prefix.length > p.length)) {
+      throw new WireError(400, "List inside a space, for example " + ACCEPTS[0] + "<your id>/");
+    }
+    const uris = await list(db, prefix, fn === "ls", now);
     if (fn === "count") return [locator, uris.length];
     if (params.get("format") !== "uris") {
       throw new WireError(400, "This node lists with format=uris only");
