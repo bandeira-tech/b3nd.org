@@ -13,11 +13,11 @@ An output is `[uri, payload]`. Payloads are bytes; an application that speaks JS
 Listing is a locator: `<prefix>/?fn=ls&format=uris` (direct children) or `?fn=find&format=uris` (everything under the prefix).
 
 ## Where things live
-A name belongs to a type of node, never to a lesson. Every lesson is one page and runs on any node that offers what it needs. A node is named `<interface>-<backend>-<env>` and, when it is on the network, answers at `https://<interface>-<backend>-<env>.b3nd.org`.
+A name belongs to a type of node, never to a lesson. Every lesson is one page and runs on whichever node the page's rig is connected to. A node is named `<interface>-<backend>-<env>` and, when it is on the network, answers at `https://<interface>-<backend>-<env>.b3nd.org`.
 - interface: What a payload is to the node: bytes (kept as given, never read) or json.
 - backend: Who runs it: cf is Cloudflare, browser is the page you are on.
 - env: What it keeps outputs in there: d1, do (a Durable Object), local (localStorage).
-A lesson is a rung running on a node: `https://b3nd.org/learn/run/?rung=<rung id>&node=<node id>`.
+A lesson is a rung: `https://b3nd.org/learn/run/?rung=<rung id>`. A page talks to one node at a time, through a rig shown beside the content: the calls as they happen, and the node they go to. The visitor can connect it to any node below or to an address of their own. It starts connected to `bytes-browser-local`. /learn/run/?rung=<rung id>&node=<node id> opens a lesson already connected to that node.
 Everything a visitor writes sits under one space: a random id only they hold. Whoever has the id can read and change what is in it; there are no accounts. Every address a visitor writes has the form `<scheme>://open/learn/<space>/<path>`.
 
 ## The nodes

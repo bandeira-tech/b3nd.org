@@ -6,6 +6,8 @@
 //   compat(rung, probed)  can this rung run on this node, and if not, why
 //   tap(pin, hear)        the same node, with every call reported
 //   spaceId()             the visitor's space: a random id only they hold
+//
+// Which node a page talks to is the rig's business: see rig.js.
 
 import { fromBytes, httpPin, serves, toBytes } from "./lib/pin.js";
 import { localPin } from "./lib/local-pin.js";
@@ -55,8 +57,6 @@ export async function loadManifest() {
   return await res.json();
 }
 
-// ── addresses ───────────────────────────────────────────────────────
-
 const store = (area) => {
   try {
     return globalThis[area];
@@ -65,64 +65,46 @@ const store = (area) => {
   }
 };
 
-/**
- * Where a node answers. The manifest lists addresses in order of
- * preference. `?<node id>=<url>` on any /learn page adds one in front and
- * is remembered for the tab, so a node on your own machine can stand in.
- */
-export function addressesOf(node) {
-  const session = store("sessionStorage");
-  const given = new URLSearchParams(location.search).get(node.id);
-  if (given) session?.setItem(`b3nd-learn.at.${node.id}`, given);
-  const mine = given ?? session?.getItem(`b3nd-learn.at.${node.id}`);
-  return [...(mine ? [mine.replace(/\/+$/, "")] : []), ...node.addresses];
-}
+// ── addresses ───────────────────────────────────────────────────────
 
 /**
- * Where a rung runs: one page for every rung and every node. A name such as
- * bytes-cf-d1 is a type of node, so it goes in `node`; leave it out and the
- * page picks a node that can run the rung.
+ * Where a rung lives: one page for each. The rig decides which node it
+ * runs on; `node` asks the page to open connected to one of the nodes in
+ * the manifest, for a link meant to land on the same node.
  */
 export const lessonHref = (rung, node) => `/learn/run/?rung=${rung}${node ? `&node=${node}` : ""}`;
 /** The same as a full URL, for links meant to be handed to someone else. */
 export const lessonUrl = (rung, node) => `${location.origin}${lessonHref(rung, node)}`;
-/** The rung and the node this page was asked for. Either may be missing. */
-export function lessonFromLocation() {
-  const asked = new URLSearchParams(location.search);
-  return { rung: asked.get("rung"), node: asked.get("node") };
-}
-
-/**
- * The node a rung opens on when the address names none: the one this
- * visitor used last if it can run the rung, else the first that can, nodes
- * across the network before the one in the page.
- */
-export function pickNode(rung, probes) {
-  const able = probes.filter((p) => compat(rung, p).ok);
-  const last = store("localStorage")?.getItem("b3nd-learn.node");
-  return able.find((p) => p.node.id === last) ??
-    able.find((p) => p.node.transport !== "in-process") ?? able[0] ?? probes[0];
-}
-export const rememberNode = (id) => store("localStorage")?.setItem("b3nd-learn.node", id);
+/** The rung this page was asked for. */
+export const lessonFromLocation = () => ({ rung: new URLSearchParams(location.search).get("rung") });
 
 // ── the visitor's space ─────────────────────────────────────────────
 
 const newId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join("");
 
+const SHARED = /space=([a-z0-9]{6,16})/;
+/** True when the address opened someone else's space (`#space=<id>`). */
+export const spaceIsShared = () => SHARED.test(location.hash);
+
 /**
  * The space this visitor writes in. `#space=<id>` opens someone else's
  * (that is all sharing an address means here); otherwise one is made on
- * first visit and kept in this browser.
+ * first use and kept in this browser. `scope` keeps a separate id for a
+ * node outside the manifest, so an address the visitor typed never learns
+ * the id of the space they keep on the other nodes.
  */
-export function spaceId() {
-  const fromHash = location.hash.match(/space=([a-z0-9]{6,16})/);
+export function spaceId(scope = "") {
+  const fromHash = location.hash.match(SHARED);
   if (fromHash) return fromHash[1];
+  const key = `b3nd-learn.space${scope ? `.${scope}` : ""}`;
   const local = store("localStorage");
-  let id = local?.getItem("b3nd-learn.space");
+  let id = local?.getItem(key);
   if (!id || !/^[a-z0-9]{8}$/.test(id)) {
     id = newId();
-    local?.setItem("b3nd-learn.space", id);
+    try {
+      local?.setItem(key, id);
+    } catch { /* storage blocked: the id lasts for this page */ }
   }
   return id;
 }
@@ -156,7 +138,7 @@ export async function probe(node) {
       ms: Math.round(performance.now() - started),
     };
   }
-  const addresses = addressesOf(node);
+  const addresses = node.addresses ?? [];
   if (addresses.length === 0) return { node, pin: null, address: null, status: null, health: "none", ms: null };
   let last = { node, pin: null, address: addresses[0], status: null, health: "unreachable", ms: null };
   for (const address of addresses) {
@@ -200,19 +182,23 @@ export function offers(status, scheme) {
  */
 export function compat(rung, probed) {
   const { node, status, health } = probed;
-  if (health === "none") return { ok: false, why: "this node is not deployed yet" };
-  if (health !== "healthy") return { ok: false, why: "this node is not answering" };
+  if (health === "none") return { ok: false, why: "this node is not deployed yet", need: "a node that is deployed" };
+  if (health !== "healthy") return { ok: false, why: "this node is not answering", need: "a node that answers" };
   const needs = rung.needs ?? {};
   if (needs.network && node.transport === "in-process") {
-    return { ok: false, why: "it lives in this browser only" };
+    return { ok: false, why: "it lives in this browser only", need: "a node on the network" };
   }
   for (const scheme of needs.schemes ?? []) {
-    if (!offers(status, scheme)) return { ok: false, why: `it does not offer ${scheme}://` };
+    if (!offers(status, scheme)) {
+      return { ok: false, why: `it does not offer ${scheme}://`, need: `a node that offers ${scheme}://` };
+    }
   }
   for (const fn of needs.fns ?? []) {
-    if (!(status.fns ?? []).includes(fn)) return { ok: false, why: `it does not offer ${fn}` };
+    if (!(status.fns ?? []).includes(fn)) {
+      return { ok: false, why: `it does not offer fn=${fn}`, need: `a node that offers fn=${fn}` };
+    }
   }
-  return { ok: true, why: "" };
+  return { ok: true, why: "", need: "" };
 }
 
 // ── the wire, made visible ──────────────────────────────────────────

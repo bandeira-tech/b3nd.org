@@ -15,7 +15,7 @@ Content: eleven rungs (capture, create, track, keep, curate, maintain, secure, b
 
 Constraints: the site's existing visual world; no build step; every claim on the page is a call the reader can run; open nodes are bounded and say so.
 
-Direction: a grid. Rungs down the side with the first at the bottom when the viewport has room, the nodes across. A rung is one lesson; a cell says whether that node can run it and opens it there, or gives the reason it cannot. Cells are computed from each node's live `status()`. A name of the form `<interface>-<backend>-<env>` (`bytes-cf-d1`) belongs to a type of node and never to a lesson: any lesson runs on any node that offers what it needs. On narrow screens the grid stays a grid, one narrow column of marks per node.
+Direction: a ladder and a rig console. Rungs down the side with the first at the bottom when the viewport has room; a rung is one lesson and names no node. Beside the content, on every /learn page, the rig console: the wire (each receive and read as it happens) and under it the node the page's data goes to. It starts connected to the node in the page; the nodes b3nd.org runs and an address of the visitor's own are a choice inside the console. A right bar on wide screens, a dock at the bottom on narrow ones. A rung says something about nodes only when the connected node cannot run it. Names of the form `<interface>-<backend>-<env>` (`bytes-cf-d1`) belong to types of node, never to lessons.
 
 Memorable moment: the grid changes when a node does.
 
