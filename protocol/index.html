@@ -261,8 +261,11 @@ four: HTTP, WebSocket, gRPC-over-HTTP and MCP.</p>
 conformance runner under <code>b3nd-move/conformance/</code>.</p>
 <h2 id="protocol-8-open-in-draft-0"><a href="#protocol-8-open-in-draft-0">8. Open in draft 0</a></h2>
 <ol>
-<li><strong>Versioning.</strong> A node has no way to say which draft of this protocol, or
-which wire codec, it speaks.</li>
+<li><strong>Versioning.</strong> A released node has no way to say which draft of this
+protocol, or which wire codec, it speaks. Over HTTP, <code>b3nd-move</code> now adds a
+<code>wire</code> object to <code>status()</code> (unreleased). The other transports do not, and
+nothing yet says what a caller should do when it does not recognise the
+answer.</li>
 <li><strong>What <code>accepted: true</code> promises.</strong> Stored, or accepted for storing? Applied
 as a whole batch, or output by output? Today the reference <code>Rig</code> answers once
 its programs have accepted an output and before its connections have stored
@@ -276,8 +279,10 @@ binding can now carry it (<code>b3nd-move</code>, unreleased); the question stan
 be chosen.</li>
 <li><strong>Observing from a point in the past.</strong> There is no cursor, so an observer
 that disconnects cannot learn what it missed.</li>
-<li><strong>Grammar errors.</strong> They are thrown, which over HTTP reads as a server
-failure although the caller caused it.</li>
+<li><strong>Grammar errors.</strong> They are thrown, which over HTTP read as a server failure
+although the caller caused it. The stores now mark them with a code and the
+HTTP binding answers <code>400</code> (unreleased). The other transports still report a
+failure.</li>
 </ol>
 </article>
 <article id="http"><h1>The b3nd HTTP binding — draft 0</h1><p><strong>Status:</strong> draft 0, 2026-12-18. Descriptive, not yet frozen.</p>
