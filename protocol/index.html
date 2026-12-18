@@ -703,7 +703,12 @@ the memory store lists the direct children and the SQLite store answers
 bytes.</strong> That platform caps the length of a <code>LIKE</code> pattern, and the SQLite
 store lists with one, so <code>ls</code>, <code>find</code> and <code>count</code> answer <code>500</code> (&quot;LIKE or
 GLOB pattern too complex&quot;) for ordinary prefixes on the Cloudflare image.
-Observed under <code>wrangler dev</code>.</li>
+Observed under <code>wrangler dev</code>. A fix is on a <code>b3nd-save</code> branch, unreleased:
+the prefix is compared exactly instead of as a pattern.</li>
+<li><strong>On the SQLite store a listing prefix ignores ASCII case.</strong> <code>LIKE</code> folds
+case in SQLite, so a listing under <code>…/Alice/</code> also returns what is under
+<code>…/alice/</code>. The memory store compares exactly. The same unreleased fix
+closes this.</li>
 </ol>
 <h2 id="http-10-checking-a-node"><a href="#http-10-checking-a-node">10. Checking a node</a></h2>
 <pre><code>deno run --allow-net conformance/run.ts http://127.0.0.1:9942
