@@ -38,13 +38,13 @@ A node written from the protocol text alone. Besides storing, it enforces behavi
 - limits: 16 KiB per output, 64 outputs per request, 5,000 outputs in all, 240 requests a minute from one address, forgotten after a day.
 
 ### Durable Object node (`do`)
-The reference packages as released, in one Durable Object. A plain store: it keeps what it is given and serves observe. It enforces no behaviour beyond that.
+The reference packages as released, in one Durable Object, running in its open mode. A plain store: it keeps what it is given and serves observe. It enforces no behaviour beyond that.
 - runs on: Cloudflare Workers
 - stores in: Durable Object SQLite
 - built from: the b3nd reference stack: b3nd-core, b3nd-move, b3nd-save
 - source: https://github.com/bandeira-tech/b3nd-free/tree/chore/bump-to-current-releases/src/cloudflare
 - deploy your own: https://deploy.workers.cloudflare.com/?url=https://github.com/bandeira-tech/b3nd-free/tree/chore/bump-to-current-releases/src/cloudflare
-- limits: Set by its operator. This one runs in open mode with caps and expiry.
+- limits: 16 KiB per output, 64 outputs per request, 5,000 outputs in all, 240 requests a minute from one address, forgotten a day after the last write. A listing fails when its prefix is 50 bytes or longer; that is fixed in b3nd-save and not yet released.
 
 ## A first program
 ```js

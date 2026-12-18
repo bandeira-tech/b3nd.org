@@ -107,8 +107,11 @@ const ctx = verdict.ok && {
   address: here.address,
   value: "",
   serves: (scheme) => offers(here.status, scheme),
+  // The other nodes that are answering, those across the network first:
+  // a second copy is worth more on a different machine.
   others: probes
     .filter((p) => p.node.id !== meta.id && p.health === "healthy")
+    .sort((a, b) => Number(a.node.interface === "in-process") - Number(b.node.interface === "in-process"))
     .map((p) => ({ meta: p.node, node: tap(p.pin, p.node.id, hear) })),
   fresh: () => tap(here.address ? pinAt(here.address) : localPin({ namespace: "b3nd-learn" }), "newcomer", hear),
 };

@@ -1,0 +1,39 @@
+# http-do-play.b3nd.org: the Durable Object node of b3nd.org/learn.
+#
+# The code is the Cloudflare image in the b3nd-free repository,
+# src/cloudflare/, running in its open mode. This file is only how b3nd.org
+# deploys its own copy. To deploy: copy it next to that image's src/ as
+# wrangler.play.toml and run
+#   wrangler deploy --config wrangler.play.toml
+
+name = "b3nd-play-do"
+main = "src/http-worker.ts"
+compatibility_date = "2025-01-15"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+routes = [{ pattern = "http-do-play.b3nd.org", custom_domain = true }]
+
+[vars]
+B3ND_NODE_NAME = "http-do-play"
+B3ND_OPEN_PREFIXES = "mutable://open/learn/,mutable://open/b3nd-conformance/"
+B3ND_MAX_PAYLOAD_BYTES = "16384"
+B3ND_MAX_BATCH = "64"
+B3ND_MAX_LOCATORS = "64"
+B3ND_MAX_OUTPUTS = "5000"
+B3ND_TTL_SECONDS = "86400"
+
+[[durable_objects.bindings]]
+name = "B3ND_DO"
+class_name = "B3ndDo"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["B3ndDo"]
+
+[[ratelimits]]
+name = "RATE"
+namespace_id = "2002"
+
+  [ratelimits.simple]
+  limit = 240
+  period = 60

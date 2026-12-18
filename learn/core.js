@@ -92,14 +92,24 @@ const onCellHost = () => HOST.test(location.hostname);
  */
 export function cellHref(rung, node, env) {
   const name = addressName(rung, node, env);
-  if ((MANIFEST?.hosts ?? []).includes(name)) return `https://${name}.b3nd.org/`;
-  const site = onCellHost() ? (MANIFEST?.site ?? "https://b3nd.org") : "";
-  return `${site}/learn/run/?at=${name}`;
+  // A hostname is its own origin with its own storage, so the visitor's
+  // space id travels in the link and is adopted on arrival (see spaceId).
+  if ((MANIFEST?.hosts ?? []).includes(name)) return `https://${name}.b3nd.org/#me=${spaceId()}`;
+  if (onCellHost()) return `${MANIFEST?.site ?? "https://b3nd.org"}/learn/run/?at=${name}#me=${spaceId()}`;
+  return `/learn/run/?at=${name}`;
 }
-/** The same, always as a full URL, for links meant to be handed to someone. */
-export const cellUrl = (rung, node, env) => new URL(cellHref(rung, node, env), location.origin).href;
+/**
+ * The same as a full URL with nothing after it, for links meant to be handed
+ * to someone else: their own space id must not travel with it.
+ */
+export function cellUrl(rung, node, env) {
+  const url = new URL(cellHref(rung, node, env), location.origin);
+  url.hash = "";
+  return url.href;
+}
 /** The ladder itself, from wherever this page is served. */
-export const homeHref = () => (onCellHost() ? `${MANIFEST?.site ?? "https://b3nd.org"}/learn/` : "/learn/");
+export const homeHref = () =>
+  onCellHost() ? `${MANIFEST?.site ?? "https://b3nd.org"}/learn/#me=${spaceId()}` : "/learn/";
 
 /** `<interface>-<backend>-<env>`: from `?at=` when given, else from the hostname. */
 export function addressFromLocation() {
@@ -123,7 +133,11 @@ export function spaceId() {
   const fromHash = location.hash.match(/space=([a-z0-9]{6,16})/);
   if (fromHash) return fromHash[1];
   const local = store("localStorage");
-  let id = local?.getItem("b3nd-learn.space");
+  // `#me=<id>`: the visitor's own space, carried over from another
+  // hostname of this site. Kept here from now on.
+  const carried = location.hash.match(/me=([a-z0-9]{8})\b/);
+  if (carried) local?.setItem("b3nd-learn.space", carried[1]);
+  let id = carried ? carried[1] : local?.getItem("b3nd-learn.space");
   if (!id || !/^[a-z0-9]{8}$/.test(id)) {
     id = newId();
     local?.setItem("b3nd-learn.space", id);
