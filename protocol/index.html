@@ -111,6 +111,12 @@ behaviour of a running node. It contains no rule the code does not already
 follow. Where the code leaves something to convention, the document says whose
 convention it is. Section 8 lists what is still undecided.</p>
 <p>The words MUST, SHOULD and MAY are used as in RFC 2119.</p>
+<p>Four package names appear below. None of them is needed to implement the
+protocol; they are where the reference code lives. <code>b3nd-core</code> holds the types
+and the <code>Rig</code>, which composes nodes into one. <code>b3nd-move</code> carries the four
+operations over transports. <code>b3nd-save</code> is a family of stores that are nodes.
+<code>b3nd-canon</code> is a set of conventions for signed and encrypted outputs. Someone
+building an app needs section 2 and little else.</p>
 <h2 id="protocol-1-two-shapes"><a href="#protocol-1-two-shapes">1. Two shapes</a></h2>
 <p>Everything in b3nd is built from two shapes.</p>
 <p><strong>An output</strong> is a pair:</p>
