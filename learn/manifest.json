@@ -204,5 +204,17 @@
     }
   ],
   "site": "https://b3nd.org",
-  "hosts": []
+  "hosts": [
+    "capture-d1-play",
+    "create-d1-play",
+    "track-d1-play",
+    "keep-d1-play",
+    "curate-d1-play",
+    "maintain-d1-play",
+    "secure-d1-play",
+    "backup-d1-play",
+    "access-d1-play",
+    "share-d1-play",
+    "monetize-d1-play"
+  ]
 }
