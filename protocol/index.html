@@ -951,7 +951,9 @@ stored JSON bytes are read back as JSON, other bytes as
 with no payload is refused). It gives up byte identity; <code>mcpResourcePerSlot</code>
 keeps it.</li>
 <li><strong><code>ack: &quot;settled&quot;</code></strong> on <code>buildMcpServer</code> / <code>mcpHttpApi</code>: <code>b3nd_receive</code>
-answers once every connection has answered, so <code>accepted: true</code> means stored.</li>
+answers once every connection has answered, so <code>accepted: true</code> means stored.
+The wait is bounded, 30 seconds by default; past it an output is answered
+<code>accepted: false</code> with a reason, never a false yes.</li>
 </ul>
 <pre><code class="language-ts">mcpHttpApi(rig, { codec: mcpJsonOverBytes(), ack: &quot;settled&quot; });
 </code></pre>
