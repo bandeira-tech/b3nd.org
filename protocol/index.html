@@ -722,18 +722,19 @@ closes this.</li>
 </code></pre>
 <p>See <code>conformance/README.md</code>.</p>
 </article>
-<article id="build-an-app"><h1>Building an app on a node</h1><p><strong>Status:</strong> a recipe, 2026-12-18. It is what three independent builds converged
-on: the demo on b3nd.org and two apps written by coding agents that were given
-only <code>http-binding.md</code>, the protocol document and
-<code>conformance/pin.js</code>.</p>
+<article id="build-an-app"><h1>Building an app on a node</h1><p><strong>Status:</strong> a recipe, 2026-12-18. It is what four independent builds converged
+on: the demo written for b3nd.org and three apps written by coding agents that
+were given only <code>http-binding.md</code>, the protocol document
+and <code>conformance/pin.js</code>.</p>
 <p>An app built this way has no backend of its own. It is a page, plus a node
 address the person can change.</p>
 <h2 id="build-an-app-the-recipe"><a href="#build-an-app-the-recipe">The recipe</a></h2>
 <ol>
 <li><strong>Ask the node what it serves.</strong> Read <code>status()</code> once at start. Match the URI
 prefix you plan to use against <code>resources.receive</code> and <code>resources.read</code> as
-patterns, and stop with a clear message if it is not covered. Whether
-<code>resources.observe</code> lists anything decides step 5.</li>
+patterns, and stop with a clear message if it is not covered. If you have no
+prefix yet, take one inside the first pattern the node accepts, as the sample
+below does. Whether <code>resources.observe</code> lists anything decides step 5.</li>
 <li><strong>Give each person their own prefix.</strong> Generate a random id once, keep it in
 the browser, and put everything under <code>&lt;something the node accepts&gt;/&lt;id&gt;/</code>.
 On a node that takes anyone&#39;s writes this is what keeps two people apart. It
@@ -825,7 +826,7 @@ before your items short.</li>
 </ul>
 <h2 id="build-an-app-handing-this-to-a-coding-agent"><a href="#build-an-app-handing-this-to-a-coding-agent">Handing this to a coding agent</a></h2>
 <p>Give it the two documents and <code>pin.js</code>, and say what you want. This is the
-instruction both agent builds started from, in short:</p>
+instruction the agent builds started from, in short:</p>
 <blockquote>
 <p>Build a small shared notes app as a single web page. It must have no backend
 of its own: it stores and reads its notes through a b3nd node at
@@ -834,7 +835,8 @@ of its own: it stores and reads its notes through a b3nd node at
 which prefixes it accepts. Verify it works by adding two notes through the
 app&#39;s own code and reading them back with a fresh client.</p>
 </blockquote>
-<p>Both runs reached a working app in eight tool calls.</p>
+<p>Three runs each reached a working app in eight or nine tool calls. The third was
+also given this recipe, and built a shared checklist instead.</p>
 <h2 id="build-an-app-what-an-app-built-this-way-does-not-have-yet"><a href="#build-an-app-what-an-app-built-this-way-does-not-have-yet">What an app built this way does not have yet</a></h2>
 <ul>
 <li><strong>Privacy.</strong> A node that accepts anyone&#39;s writes lets anyone read them.
