@@ -10,7 +10,7 @@ name = "b3nd-play-do"
 main = "src/http-worker.ts"
 compatibility_date = "2025-01-15"
 compatibility_flags = ["nodejs_compat"]
-workers_dev = true
+workers_dev = false
 routes = [{ pattern = "http-do-play.b3nd.org", custom_domain = true }]
 
 [vars]

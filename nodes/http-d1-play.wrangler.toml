@@ -8,7 +8,7 @@
 name = "b3nd-play-d1"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
-workers_dev = true
+workers_dev = false
 routes = [{ pattern = "http-d1-play.b3nd.org", custom_domain = true }]
 
 [[d1_databases]]
