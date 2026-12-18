@@ -1,7 +1,7 @@
 // rungs.js: the ladder, as documents you can run.
 //
 // Each rung is a short text and a few steps. A step shows the call it is
-// about to make and then makes it against the node the page is on. A step
+// about to make and then makes it against the node the visitor chose. A step
 // gets a context:
 //
 //   ctx.node      the node (receive, read), with every call shown in the log
@@ -15,7 +15,7 @@
 //
 // and answers { ok, summary, rows?: [[label, value]], show?: Node }.
 
-import { baseOf, cellUrl, el, freshId, fromBytes, hex, plural, sameBytes, shortHash, stamp, toBytes, today } from "./core.js";
+import { baseOf, el, freshId, fromBytes, hex, lessonUrl, plural, sameBytes, shortHash, stamp, toBytes, today } from "./core.js";
 import { copyPrefix } from "./lib/move.js";
 import { matcher, plan } from "./lib/template.js";
 
@@ -47,7 +47,7 @@ async function aMoment(ctx) {
 
 /** How this node and its callers agreed to take an output back, if at all. */
 function retraction(ctx) {
-  if (ctx.meta.interface === "in-process") return (uri) => [uri, null];
+  if (ctx.meta.transport === "in-process") return (uri) => [uri, null];
   const scheme = ctx.status.details?.retract?.scheme;
   return scheme ? (uri) => [uri.replace(/^[^:]+:/, `${scheme}:`), toBytes("taken back")] : null;
 }
@@ -376,7 +376,7 @@ export const RUNGS = {
         title: "Ask the node to stop serving it",
         needs: (ctx) => retraction(ctx) ? null : "This node names no way to take an output back, so it would go on serving it.",
         code: (ctx) =>
-          ctx.meta.interface === "in-process"
+          ctx.meta.transport === "in-process"
             ? `receive([[moment, null]])   // in process, a payload can be nothing`
             : `receive([["${ctx.status.details?.retract?.scheme ?? "retract"}://open/learn/${ctx.space}/moments/<time>", bytes("taken back")]])`,
         async run(ctx) {
@@ -404,7 +404,7 @@ export const RUNGS = {
             ok: true,
             summary: seconds
               ? `It says it forgets an output ${seconds % 3600 === 0 ? plural(seconds / 3600, "hour") : `${seconds} seconds`} after it was written.`
-              : ctx.meta.interface === "in-process"
+              : ctx.meta.transport === "in-process"
               ? "It keeps things until you clear this site's data in your browser."
               : "It does not say. A node is free to say nothing; ask its operator.",
             rows: Object.entries(status.details?.limits ?? {}).map(([k, v]) => [k, String(v)]),
@@ -488,7 +488,7 @@ export const RUNGS = {
         id: "copy",
         title: "Copy your space to another node",
         needs: (ctx) => ctx.others.length ? null : "No other node is answering right now, so there is nowhere to copy to.",
-        code: (ctx) => `copyPrefix(thisNode, ${ctx.others[0]?.meta.id ?? "other"}, "${B(ctx)}")   // list, read, receive, read back, compare`,
+        code: (ctx) => `copyPrefix(here, node("${ctx.others[0]?.meta.id ?? "another node"}"), "${B(ctx)}")   // list, read, receive, read back, compare`,
         async run(ctx) {
           await aMoment(ctx);
           const other = ctx.others[0];
@@ -505,7 +505,7 @@ export const RUNGS = {
         id: "prove",
         title: "Prove the two copies match",
         needs: (ctx) => ctx.others.length ? null : "No other node is answering right now.",
-        code: (ctx) => `read(here, everything)  vs  read(${ctx.others[0]?.meta.id ?? "other"}, everything)`,
+        code: (ctx) => `read(here, everything)  vs  read(node("${ctx.others[0]?.meta.id ?? "another node"}"), everything)`,
         async run(ctx) {
           const other = ctx.others.find((o) => o.meta.id === ctx.memo.backup) ?? ctx.others[0];
           const uris = (await list(ctx, `${B(ctx)}/`, "find")).sort();
@@ -537,10 +537,10 @@ export const RUNGS = {
         code: (ctx) => `${ctx.address}  +  ${B(ctx)}/`,
         async run(ctx) {
           await aMoment(ctx);
-          const link = `${cellUrl("access", ctx.meta.id, ctx.env)}#space=${ctx.space}`;
+          const link = `${lessonUrl("access", ctx.meta.id)}#space=${ctx.space}`;
           return {
             ok: true,
-            summary: "Whoever has these two strings can read and change the space. Treat the id like a password; on this play node it is all there is.",
+            summary: "Whoever has these two strings can read and change the space. Treat the id like a password; on this open node it is all there is.",
             rows: [["node", ctx.address], ["space", `${B(ctx)}/`]],
             show: el("p", {}, "Open the same space elsewhere: ", el("a", { href: link, text: link })),
           };
@@ -599,7 +599,7 @@ export const RUNGS = {
           const outputs = held.filter(([, p]) => p instanceof Uint8Array).map(([uri, p]) => [uri.replace(`/${ctx.space}/`, `/${share}/`), p]);
           const results = await ctx.node.receive(outputs);
           ctx.memo.share = share;
-          const link = `${cellUrl("access", ctx.meta.id, ctx.env)}#space=${share}`;
+          const link = `${lessonUrl("access", ctx.meta.id)}#space=${share}`;
           return {
             ...answer(results, `${plural(outputs.length, "output")} copied to a share space.`),
             rows: outputs.map(([u]) => ["", u.replace(/^mutable:\/\/open\/learn\//, "")]),

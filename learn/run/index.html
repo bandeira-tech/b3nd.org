@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050807" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#FFFCF8" media="(prefers-color-scheme: light)">
-<title>A rung of the ladder, on a node: learn b3nd</title>
+<title>A rung of the ladder: learn b3nd</title>
 <meta name="description" content="One rung of the b3nd ladder, as a short document whose steps run against a real node.">
 <link rel="alternate" type="text/markdown" href="/learn/learn.md" title="The ladder for agents">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23050807'/%3E%3Ctext x='32' y='48' font-family='American Typewriter,serif' font-size='52' text-anchor='middle' fill='%2339FF88'%3E3%3C/text%3E%3C/svg%3E">
@@ -22,13 +22,13 @@
     } catch { /* storage blocked: follow the system setting */ }
   })();
 </script>
-<link rel="stylesheet" href="/learn/a/9cf6fe6a5e/learn.css">
+<link rel="stylesheet" href="/learn/a/b350806133/learn.css">
 </head>
 <body>
 <!--
-  One cell of the /learn grid, opened: a rung of the ladder running on one
-  node. The address in the breadcrumb is the page's name everywhere:
-  <interface>-<backend>-<env>, as a hostname or as ?at=.
+  One rung of the ladder, as a document whose steps run against a node.
+  /learn/run/?rung=<rung>&node=<node>. The rung is the lesson; the node is
+  a choice the reader can change at the top of the page.
 -->
 <header class="top">
   <div class="top-in">
@@ -40,10 +40,11 @@
 
 <main class="page" id="main">
   <h1 id="title">Opening.</h1>
+  <nav class="on-node" id="nodes" aria-label="The node this runs on"></nav>
   <p class="where" id="where"></p>
   <div id="body"></div>
 </main>
 
-<script type="module" src="/learn/a/9cf6fe6a5e/run.js"></script>
+<script type="module" src="/learn/a/b350806133/run.js"></script>
 </body>
 </html>

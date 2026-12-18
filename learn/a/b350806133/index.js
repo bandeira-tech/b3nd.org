@@ -3,12 +3,11 @@
 import {
   $,
   addressesOf,
-  addressName,
   baseOf,
-  cellHref,
   compat,
   el,
   HEALTH_WORDS,
+  lessonHref,
   loadManifest,
   plural,
   probe,
@@ -22,22 +21,31 @@ import { RUNGS } from "./rungs.js";
 wireTheme($("theme"));
 
 const manifest = await loadManifest();
-const { nodes, rungs, env } = manifest;
+const { nodes, rungs } = manifest;
 const ladder = $("ladder");
 ladder.style.setProperty("--nodes", nodes.length);
 
+const inPage = (node) => node.transport === "in-process";
+/** A node's name in its parts: one word when there is room, stacked when narrow. */
+const typeName = (node) =>
+  node.id.split("-").flatMap((part, i) => [i ? el("i", { text: "-" }) : null, el("span", { text: part })]);
+const stateWords = ({ node, health, ms }) =>
+  health === "healthy" && ms !== null && !inPage(node) ? `${HEALTH_WORDS[health]}, ${ms} ms` : HEALTH_WORDS[health];
+
 // ── the ladder ──────────────────────────────────────────────────────
+// Rungs down the side, the nodes across. Every rung is one lesson; a cell
+// says whether that node can run it and opens it there.
 
 const head = el(
   "div",
   { class: "row head", role: "row" },
-  el("div", { class: "cell rung", role: "columnheader" }, el("span", { class: "sr", text: "Rung" })),
+  el("div", { class: "cell rung", role: "columnheader" }, el("span", { class: "sr", text: "Rung" }), el("span", { class: "runs-on", "aria-hidden": "true", text: "runs on" })),
   ...nodes.map((node) =>
     el(
       "div",
       { class: "cell", role: "columnheader", id: `head-${node.id}`, "data-health": "checking" },
+      el("a", { class: "type", href: `#node-${node.id}`, "aria-label": `${node.id}, ${node.name}` }, ...typeName(node)),
       el("span", { class: "node-name", text: node.name }),
-      el("span", { class: "node-tech", text: node.store }),
       el("span", { class: "state" }, el("i", { class: "dot" }), el("span", { text: "checking" })),
     )
   ),
@@ -45,7 +53,11 @@ const head = el(
 ladder.append(head);
 
 const cells = new Map(); // "rung/node" -> element
+const nots = new Map(); // rung -> the line that says where it cannot run
 rungs.forEach((rung, i) => {
+  const steps = RUNGS[rung.id]?.steps.length ?? 0;
+  const not = el("p", { class: "nots" });
+  nots.set(rung.id, not);
   const row = el(
     "div",
     { class: `row${i === 0 ? " start" : ""}`, role: "row", style: `--i:${i + 1}` },
@@ -53,11 +65,18 @@ rungs.forEach((rung, i) => {
       "div",
       { class: "cell rung", role: "rowheader" },
       el("span", { class: "n", text: String(i + 1) }),
-      el("h3", {}, rung.title, i === 0 ? el("span", { class: "start-mark", text: "start here" }) : null),
+      el(
+        "h3",
+        {},
+        el("a", { href: lessonHref(rung.id), text: rung.title }),
+        i === 0 ? el("span", { class: "start-mark", text: "start here" }) : null,
+        el("span", { class: "count", text: plural(steps, "step") }),
+      ),
       el("p", { text: rung.line }),
+      not,
     ),
     ...nodes.map((node) => {
-      const cell = el("div", { class: "cell wait", role: "cell", "data-node": node.id, "data-node-name": node.name, text: "…" });
+      const cell = el("div", { class: "cell wait", role: "cell" }, el("span", { class: "sr", text: "checking" }));
       cells.set(`${rung.id}/${node.id}`, cell);
       return cell;
     }),
@@ -66,12 +85,10 @@ rungs.forEach((rung, i) => {
 });
 
 function fillColumn(probed) {
-  const { node, health, ms } = probed;
+  const { node, health } = probed;
   const header = $(`head-${node.id}`);
   header.dataset.health = health;
-  header.querySelector(".state span").textContent = health === "healthy" && node.interface !== "in-process"
-    ? `${HEALTH_WORDS[health]}, ${ms} ms`
-    : HEALTH_WORDS[health];
+  header.querySelector(".state span").textContent = stateWords(probed);
   for (const rung of rungs) {
     const cell = cells.get(`${rung.id}/${node.id}`);
     // A node that is away says so once, in its heading, not in every cell.
@@ -81,16 +98,20 @@ function fillColumn(probed) {
       continue;
     }
     const verdict = compat(rung, probed);
-    const steps = RUNGS[rung.id]?.steps.length ?? 0;
     if (verdict.ok) {
       cell.className = "cell runs";
       cell.replaceChildren(
-        el("a", { href: cellHref(rung.id, node.id, env), text: addressName(rung.id, node.id, env) }),
-        el("span", { class: "sub", text: plural(steps, "step") }),
+        el("a", { href: lessonHref(rung.id, node.id), "aria-label": `Run ${rung.title} on ${node.id}` }, el("span", { class: "t", text: "Run" })),
       );
     } else {
       cell.className = "cell no";
-      cell.replaceChildren(el("span", { "data-name": node.name, text: `Not here: ${verdict.why}.` }));
+      cell.replaceChildren(el("span", { class: "t", text: `Not here: ${verdict.why}.` }));
+      // Narrow screens show the cell as a hollow mark only; each distinct
+      // reason is said once, under the rung.
+      const line = nots.get(rung.id);
+      if (![...line.children].some((said) => said.dataset.why === verdict.why)) {
+        line.append(el("span", { "data-why": verdict.why, text: `Not there: ${verdict.why}.` }));
+      }
     }
   }
 }
@@ -144,11 +165,11 @@ async function measure(probed, into) {
 }
 
 function profile(probed) {
-  const { node, status, health, address, ms } = probed;
+  const { node, status, health, address } = probed;
   const measured = el("div", { style: "display:contents" });
   const acts = [];
   if (node.deploy) acts.push(el("a", { class: "btn primary small", href: node.deploy, rel: "noopener", text: "Deploy your own" }));
-  if (node.interface !== "in-process" && health === "healthy") {
+  if (!inPage(node) && health === "healthy") {
     acts.push(el("button", { class: "btn quiet small", type: "button", text: "Measure it now", onclick: () => measure(probed, measured) }));
   }
   const limits = status?.details?.limits;
@@ -158,21 +179,20 @@ function profile(probed) {
     el(
       "div",
       { class: "what" },
-      el("h3", { text: node.name }),
+      el("h3", {}, el("span", { class: "type", text: node.id }), el("span", { class: "node-name", text: node.name })),
       el("p", { text: node.about }),
-      el("p", { class: "state" }, el("i", { class: "dot" }), el("span", {
-        text: health === "healthy" && ms !== null && node.interface !== "in-process" ? `${HEALTH_WORDS[health]}, ${ms} ms` : HEALTH_WORDS[health],
-      })),
+      el("p", { class: "state" }, el("i", { class: "dot" }), el("span", { text: stateWords(probed) })),
       acts.length ? el("div", { class: "acts" }, ...acts) : null,
     ),
     el(
       "dl",
       { class: "sheet" },
+      ...row("payloads", node.payloads === "bytes" ? "bytes, kept as given and never read" : node.payloads),
       ...row("runs on", node.runtime),
       ...row("stores in", node.store),
       ...row("built from", node.implementation),
       ...row("source", node.source ? el("dd", { class: "mono" }, el("a", { href: node.source, text: node.source.replace(/^https:\/\/github\.com\//, "") })) : null),
-      ...row("address", address ?? (node.interface === "in-process" ? "none: it is in this page" : "not deployed yet"), true),
+      ...row("address", address ?? (inPage(node) ? "none: it is in this page" : "not deployed yet"), true),
       ...row("behaviours", behaviours(probed)),
       ...row("observe", status ? ((status.resources?.observe ?? []).length ? "serves it" : "does not serve it") : null),
       ...row("limits", limits ? Object.entries(limits).map(([k, v]) => `${k} ${v}`).join(" · ") : node.limits, Boolean(limits)),
@@ -196,12 +216,12 @@ const live = probed.filter((p) => p.health === "healthy");
 const wide = matchMedia("(min-width:900px) and (min-height:860px)").matches;
 $("climb-note").textContent = live.length === 0
   ? "No node is answering right now."
-  : `${plural(live.length, "node")} answering. Start at the ${wide ? "bottom" : "first"} rung and open any address.`;
+  : `${plural(live.length, "node")} answering. Start at the ${wide ? "bottom" : "first"} rung; every rung runs on any node marked for it.`;
 
 // A node of your own, in place of one above.
 const select = $("own-node");
-for (const node of nodes.filter((n) => n.interface !== "in-process")) {
-  select.append(el("option", { value: node.id, text: `in place of the ${node.name}` }));
+for (const node of nodes.filter((n) => !inPage(n))) {
+  select.append(el("option", { value: node.id, text: `in place of ${node.id}` }));
 }
 $("own").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -213,8 +233,8 @@ $("own").addEventListener("submit", (event) => {
 });
 
 // A first program, with a live address filled in.
-const first = probed.find((p) => p.node.interface !== "in-process" && p.health === "healthy");
-const where = first?.address ?? addressesOf(nodes.find((n) => n.interface !== "in-process"))[0] ?? "https://<a node>";
+const first = probed.find((p) => !inPage(p.node) && p.health === "healthy");
+const where = first?.address ?? addressesOf(nodes.find((n) => !inPage(n)))[0] ?? "https://<a node>";
 $("recipe").textContent = `import { httpPin, toBytes, fromBytes } from "${location.origin}/learn/lib/pin.js";
 
 const node = httpPin("${where}");

@@ -24,17 +24,18 @@
     } catch { /* storage blocked: follow the system setting */ }
   })();
 </script>
-<link rel="stylesheet" href="/learn/a/9cf6fe6a5e/learn.css">
+<link rel="stylesheet" href="/learn/a/b350806133/learn.css">
 </head>
 <body>
 <!--
   DIRECTION. /learn extends the site's own world (its tokens, Inter 300
   display, mono for anything typed) and adds one structure: a grid.
   FIRST VIEWPORT. The ladder standing up: eleven rungs down the side with
-  the first at the bottom, nodes across, every cell an address you can open
-  or a reason it cannot run there.
-  PATH. Pick a cell, run its steps against that node, move sideways to the
-  same rung on another node or up to the next rung.
+  the first at the bottom, the nodes across. A rung is one lesson; a cell
+  says whether that node can run it, and opens it there.
+  PATH. Open a rung, run its steps, switch the node it runs on, go up one.
+  NAMES. A name such as bytes-cf-d1 is a type of node. Lessons have no
+  hostnames: any lesson runs on any node that offers what it needs.
   SIGNATURE. Cells are computed from each node's live status(), so the grid
   changes when a node does.
   RISK. Bottom-up order is unusual; narrow screens read top-down instead.
@@ -51,7 +52,7 @@
   <div class="intro">
     <h1>Every digital capability is a few calls to a node.</h1>
     <div>
-      <p class="lede">People take up digital capabilities in roughly this order. Each rung is a short document you can run. The grid shows which node can run which, <strong>decided from what each node says about itself</strong>.</p>
+      <p class="lede">People take up digital capabilities in roughly this order. Each rung is a short document you can run, on any of the nodes across the top. Which node can run which is <strong>decided from what each node says about itself</strong>.</p>
       <p class="fine" id="climb-note">Reading the nodes.</p>
     </div>
   </div>
@@ -59,7 +60,7 @@
   <div class="ladder" id="ladder" role="table" aria-label="The ladder: each rung, and the nodes it can run on"></div>
 
   <h2 id="nodes">The nodes</h2>
-  <p class="fine after-h2">A node is anything that answers four functions: <code>receive</code>, <code>read</code>, <code>observe</code> and <code>status</code>. These are the ones this page talks to. Each says what it runs on, what it will and will not do, and where its source is. The ones on Cloudflare can be yours in one click; put your own address in below and the ladder runs against it.</p>
+  <p class="fine after-h2">A node is anything that answers four functions: <code>receive</code>, <code>read</code>, <code>observe</code> and <code>status</code>. There is one node here for each type, named <code>&lt;interface&gt;-&lt;backend&gt;-&lt;env&gt;</code>: what a payload is to it, who runs it, and what it keeps outputs in. Each says what it will and will not do and where its source is. The ones on Cloudflare can be yours in one click; put your own address in below and the ladder runs against it.</p>
   <div id="profiles"></div>
 
   <form class="own" id="own" style="margin-top:28px;display:flex;gap:10px;flex-wrap:wrap;align-items:end;max-width:720px">
@@ -75,7 +76,7 @@
   <div class="agents">
     <ul>
       <li><a href="/learn/learn.md">/learn/learn.md</a><span>The whole ladder as text: what each rung is, the addresses it uses and the calls it makes.</span></li>
-      <li><a href="/learn/manifest.json">/learn/manifest.json</a><span>The nodes, their addresses and sources, and what each rung needs from a node.</span></li>
+      <li><a href="/learn/manifest.json">/learn/manifest.json</a><span>The types of node, their addresses and sources, and what each rung needs from a node.</span></li>
       <li><a href="/learn/lib/pin.js">/learn/lib/pin.js</a><span>A client in one file with no dependencies. Runs in a browser, in Deno and in Node.</span></li>
       <li><a href="/learn/rungs.js">/learn/rungs.js</a><span>The steps this site runs, as code.</span></li>
     </ul>
@@ -88,6 +89,6 @@
   </footer>
 </main>
 
-<script type="module" src="/learn/a/9cf6fe6a5e/index.js"></script>
+<script type="module" src="/learn/a/b350806133/index.js"></script>
 </body>
 </html>

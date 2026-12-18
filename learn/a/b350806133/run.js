@@ -1,20 +1,20 @@
-// run.js: one rung of the ladder, running on one node.
+// run.js: one rung of the ladder, running on the node the visitor chose.
 
 import {
   $,
-  addressFromLocation,
-  addressName,
   baseOf,
-  cellHref,
   compat,
   el,
-  homeHref,
   kids,
+  lessonFromLocation,
+  lessonHref,
   loadManifest,
+  offers,
+  pickNode,
   pinAt,
   plural,
   probe,
-  offers,
+  rememberNode,
   spaceId,
   tap,
   wireTheme,
@@ -24,35 +24,53 @@ import { RUNGS } from "./rungs.js";
 
 wireTheme($("theme"));
 
-const at = addressFromLocation();
+const asked = lessonFromLocation();
 const manifest = await loadManifest();
-const rung = manifest.rungs.find((r) => r.id === at?.rung);
-const meta = manifest.nodes.find((n) => n.id === at?.node);
+const rung = manifest.rungs.find((r) => r.id === asked.rung);
 const doc = rung && RUNGS[rung.id];
 const body = $("body");
 
-if (!at || !rung || !meta || !doc) {
-  $("title").textContent = "No lesson lives at this address.";
-  $("crumb").textContent = at ? addressName(at.rung, at.node, at.env) : "nowhere";
-  body.append(el("p", { class: "lede" }, "An address here is a rung, a node and an environment joined by dashes, such as ", el("code", { text: "capture-d1-play" }), ". ", el("a", { href: "/learn/", text: "See the whole ladder." })));
-  throw new Error("unknown address");
+if (!rung || !doc) {
+  $("title").textContent = "No rung by that name.";
+  $("crumb").textContent = asked.rung ?? "nowhere";
+  body.append(el("p", { class: "lede" }, "A lesson is a rung of the ladder, such as ", el("a", { href: lessonHref("capture"), text: "capture" }), ", and runs on any node that offers what it needs. ", el("a", { href: "/learn/", text: "See the whole ladder." })));
+  throw new Error("unknown rung");
 }
 
-document.querySelector(".crumbs a").href = homeHref();
-const name = addressName(rung.id, meta.id, at.env);
 const space = spaceId();
-$("crumb").textContent = name;
+$("crumb").textContent = rung.id;
 $("title").textContent = rung.title;
-document.title = `${rung.title} on ${meta.the}: learn b3nd`;
 
+// The node: the one the address names, else one that can run this rung.
 const probes = await Promise.all(manifest.nodes.map(probe));
-const here = probes.find((p) => p.node.id === meta.id);
+const here = probes.find((p) => p.node.id === asked.node) ?? pickNode(rung, probes);
+const meta = here.node;
 const verdict = compat(rung, here);
+if (asked.node !== meta.id) history.replaceState(null, "", lessonHref(rung.id, meta.id) + location.hash);
+if (verdict.ok) rememberNode(meta.id);
+document.title = `${rung.title} on ${meta.id}: learn b3nd`;
 
+// Any rung runs on any node that offers what it needs; this is the choice.
+$("nodes").replaceChildren(
+  el("span", { class: "label", text: "runs on" }),
+  el(
+    "ul",
+    {},
+    ...probes.map((p) => {
+      const v = compat(rung, p);
+      const current = p.node.id === meta.id;
+      const face = () => [el("i", { class: "dot" }), p.node.id];
+      return el("li", { "data-health": p.health }, v.ok || current
+        ? el("a", { href: lessonHref(rung.id, p.node.id), "aria-current": current ? "true" : null, title: p.node.name }, ...face())
+        : el("span", { class: "off", title: `Not here: ${v.why}` }, ...face()));
+    }),
+  ),
+);
 $("where").replaceChildren(
-  el("b", { text: name }),
-  ` · ${meta.name}${here.address ? ` at ${here.address}` : ""} · your space `,
-  el("b", { text: space }),
+  ...kids(
+    `${meta.name}${here.address ? ` at ${here.address}` : ", in this page"} · your space `,
+    el("b", { text: space }),
+  ),
 );
 
 // ── the wire ────────────────────────────────────────────────────────
@@ -103,7 +121,6 @@ const ctx = verdict.ok && {
   meta,
   space,
   memo,
-  env: at.env,
   address: here.address,
   value: "",
   serves: (scheme) => offers(here.status, scheme),
@@ -111,7 +128,7 @@ const ctx = verdict.ok && {
   // a second copy is worth more on a different machine.
   others: probes
     .filter((p) => p.node.id !== meta.id && p.health === "healthy")
-    .sort((a, b) => Number(a.node.interface === "in-process") - Number(b.node.interface === "in-process"))
+    .sort((a, b) => Number(a.node.transport === "in-process") - Number(b.node.transport === "in-process"))
     .map((p) => ({ meta: p.node, node: tap(p.pin, p.node.id, hear) })),
   fresh: () => tap(here.address ? pinAt(here.address) : localPin({ namespace: "b3nd-learn" }), "newcomer", hear),
 };
@@ -175,26 +192,17 @@ function stepView(step) {
 }
 
 function elsewhere() {
-  const sameRung = manifest.nodes.map((n) => {
-    const p = probes.find((x) => x.node.id === n.id);
-    const v = compat(rung, p);
-    const label = addressName(rung.id, n.id, at.env);
-    return el("li", {}, v.ok
-      ? el("a", { href: cellHref(rung.id, n.id, at.env), "aria-current": n.id === meta.id ? "page" : null, text: label })
-      : el("span", { class: "off", title: `Not here: ${v.why}`, text: label }));
-  });
   const otherRungs = manifest.rungs.map((r) => {
     const v = compat(r, here);
     const label = `${manifest.rungs.indexOf(r) + 1} ${r.title.toLowerCase()}`;
     return el("li", {}, v.ok
-      ? el("a", { href: cellHref(r.id, meta.id, at.env), "aria-current": r.id === rung.id ? "page" : null, text: label })
+      ? el("a", { href: lessonHref(r.id, meta.id), "aria-current": r.id === rung.id ? "page" : null, text: label })
       : el("span", { class: "off", title: `Not here: ${v.why}`, text: label }));
   });
   return el(
     "nav",
-    { class: "elsewhere", "aria-label": "Other addresses" },
-    el("div", {}, el("h3", { text: "this rung on each node" }), el("ul", {}, ...sameRung)),
-    el("div", {}, el("h3", { text: `the ladder on ${meta.the}` }), el("ul", {}, ...otherRungs)),
+    { class: "elsewhere", "aria-label": "The other rungs" },
+    el("div", {}, el("h3", { text: `the ladder on ${meta.id}` }), el("ul", {}, ...otherRungs)),
   );
 }
 
@@ -204,8 +212,8 @@ if (!verdict.ok) {
     el(
       "div",
       { class: "blocked" },
-      el("p", {}, el("strong", { text: `This rung does not run on ${meta.the}: ${verdict.why}.` })),
-      el("p", { text: "That is read from the node's own status, not decided by this page. Pick another node below." }),
+      el("p", {}, el("strong", { text: `This rung does not run on ${meta.id}: ${verdict.why}.` })),
+      el("p", { text: "That is read from the node's own status, not decided by this page. Pick another node above." }),
     ),
     elsewhere(),
   );
