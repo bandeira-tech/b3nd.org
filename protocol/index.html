@@ -95,7 +95,7 @@ footer{max-width:1120px;margin:0 auto;padding:28px clamp(16px,4vw,40px) 64px;bor
   <button type="button" id="mode" aria-label="Switch between light and dark">light / dark</button>
 </header>
 <div class="wrap">
-  <nav class="toc" aria-label="Contents"><p class="toc-part"><a href="#protocol">The b3nd protocol — draft 0</a></p><ol><li><a href="#protocol-1-two-shapes">1. Two shapes</a></li><li><a href="#protocol-2-the-operations">2. The operations</a></li><li><a href="#protocol-3-uris-and-locators">3. URIs and locators</a></li><li><a href="#protocol-4-errors">4. Errors</a></li><li><a href="#protocol-5-composition">5. Composition</a></li><li><a href="#protocol-6-what-the-protocol-does-not-define">6. What the protocol does not define</a></li><li><a href="#protocol-7-bindings">7. Bindings</a></li><li><a href="#protocol-8-open-in-draft-0">8. Open in draft 0</a></li></ol><p class="toc-part"><a href="#http">The b3nd HTTP binding — draft 0</a></p><ol><li><a href="#http-1-shape">1. Shape</a></li><li><a href="#http-2-two-framings">2. Two framings</a></li><li><a href="#http-3-status">3. status</a></li><li><a href="#http-4-receive">4. receive</a></li><li><a href="#http-5-read">5. read</a></li><li><a href="#http-6-observe">6. observe</a></li><li><a href="#http-7-errors">7. Errors</a></li><li><a href="#http-8-what-the-binding-leaves-to-others">8. What the binding leaves to others</a></li><li><a href="#http-9-known-gaps">9. Known gaps</a></li><li><a href="#http-10-checking-a-node">10. Checking a node</a></li></ol></nav>
+  <nav class="toc" aria-label="Contents"><p class="toc-part"><a href="#protocol">The b3nd protocol — draft 0</a></p><ol><li><a href="#protocol-1-two-shapes">1. Two shapes</a></li><li><a href="#protocol-2-the-operations">2. The operations</a></li><li><a href="#protocol-3-uris-and-locators">3. URIs and locators</a></li><li><a href="#protocol-4-errors">4. Errors</a></li><li><a href="#protocol-5-composition">5. Composition</a></li><li><a href="#protocol-6-what-the-protocol-does-not-define">6. What the protocol does not define</a></li><li><a href="#protocol-7-bindings">7. Bindings</a></li><li><a href="#protocol-8-open-in-draft-0">8. Open in draft 0</a></li></ol><p class="toc-part"><a href="#http">The b3nd HTTP binding — draft 0</a></p><ol><li><a href="#http-1-shape">1. Shape</a></li><li><a href="#http-2-two-framings">2. Two framings</a></li><li><a href="#http-3-status">3. status</a></li><li><a href="#http-4-receive">4. receive</a></li><li><a href="#http-5-read">5. read</a></li><li><a href="#http-6-observe">6. observe</a></li><li><a href="#http-7-errors">7. Errors</a></li><li><a href="#http-8-what-the-binding-leaves-to-others">8. What the binding leaves to others</a></li><li><a href="#http-9-known-gaps">9. Known gaps</a></li><li><a href="#http-10-checking-a-node">10. Checking a node</a></li></ol><p class="toc-part"><a href="#mcp">Reaching a node over MCP — what happens today</a></p><ol><li><a href="#mcp-what-an-assistant-gets">What an assistant gets</a></li><li><a href="#mcp-two-gaps-against-a-standard-bytes-node">Two gaps against a standard bytes node</a></li><li><a href="#mcp-a-rig-that-closes-both-with-the-released-packages">A rig that closes both, with the released packages</a></li><li><a href="#mcp-what-the-transport-now-offers-unreleased">What the transport now offers (unreleased)</a></li><li><a href="#mcp-still-open">Still open</a></li></ol></nav>
   <main>
     <div class="lede">
       <p><strong>Two shapes and four operations.</strong> An output is <code>[uri, payload]</code>. A node is anything that answers <code>receive</code>, <code>read</code>, <code>observe</code> and <code>status</code>. This page is everything two independent implementations have to agree on.</p>
@@ -593,10 +593,12 @@ is a JSON array of full URIs:</p>
 </code></pre>
 <ul>
 <li>A prefix with nothing under it answers <code>[]</code>, not <code>null</code>.</li>
-<li>On <code>ls</code>, a trailing slash on the prefix makes no difference.</li>
-<li>On <code>find</code>, end the prefix with <code>/</code>. The <code>b3nd-save</code> stores match <code>find</code> by
-string prefix, so <code>find</code> on <code>notes/alice</code> also returns <code>notes/alice2/…</code>
-(section 9, gap 9).</li>
+<li>End the prefix with <code>/</code>, on <code>ls</code> as on <code>find</code>. On <code>ls</code> the memory store
+accepts either form, and the SQLite store answers <code>[]</code> without the slash
+(section 9, gap 11).</li>
+<li>On <code>find</code> the slash matters for another reason: the <code>b3nd-save</code> stores match
+<code>find</code> by string prefix, so <code>find</code> on <code>notes/alice</code> also returns
+<code>notes/alice2/…</code> (section 9, gap 9).</li>
 <li><code>ls</code> returns stored URIs exactly one segment below the prefix. It does not
 return the names of deeper segments: with <code>notes/1</code> and <code>notes/drafts/2</code>
 stored, <code>ls</code> on <code>notes</code> answers <code>notes/1</code> only. Use <code>find</code> to reach the rest.</li>
@@ -658,11 +660,118 @@ neighbour&#39;s outputs with it.</li>
 <li><strong>A node&#39;s limits have no standard place.</strong> A payload cap, a batch cap or an
 expiry can only go in the free-form <code>details</code>, so a caller learns of them by
 reading a key no document names, or by being refused.</li>
+<li><strong>Two stores disagree about <code>ls</code>.</strong> Without a trailing slash on the prefix,
+the memory store lists the direct children and the SQLite store answers
+<code>[]</code>.</li>
+<li><strong>Listings fail on Durable Object SQLite once the prefix reaches about 50
+bytes.</strong> That platform caps the length of a <code>LIKE</code> pattern, and the SQLite
+store lists with one, so <code>ls</code>, <code>find</code> and <code>count</code> answer <code>500</code> (&quot;LIKE or
+GLOB pattern too complex&quot;) for ordinary prefixes on the Cloudflare image.</li>
 </ol>
 <h2 id="http-10-checking-a-node"><a href="#http-10-checking-a-node">10. Checking a node</a></h2>
 <pre><code>deno run --allow-net conformance/run.ts http://127.0.0.1:9942
 </code></pre>
 <p>See <code>conformance/README.md</code>.</p>
+</article>
+<article id="mcp"><h1>Reaching a node over MCP — what happens today</h1><p><strong>Status:</strong> observations, 2026-12-18. Not a specification. The HTTP binding is
+written down in <code>http-binding.md</code>; the MCP transport is not
+yet, and this page records how it behaves so the gaps are known before it is.</p>
+<p>Observed with <code>bnd</code> 0.5.1 (<code>b3nd-move</code> MCP transport, <code>mcpTextJsonStringify</code>
+codec), driven by a plain MCP client over stdio.</p>
+<h2 id="mcp-what-an-assistant-gets"><a href="#mcp-what-an-assistant-gets">What an assistant gets</a></h2>
+<p><code>bnd node --rig &lt;rig&gt; --mcp</code> turns any rig into an MCP server named <code>bnd</code> with
+three tools:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Arguments</th>
+<th>Answer (one text block of JSON)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>b3nd_status</code></td>
+<td>none</td>
+<td>the node&#39;s <code>status()</code></td>
+</tr>
+<tr>
+<td><code>b3nd_read</code></td>
+<td><code>urls</code>: string[]</td>
+<td><code>[{ &quot;uri&quot;: …, &quot;payload&quot;: … }, …]</code></td>
+</tr>
+<tr>
+<td><code>b3nd_receive</code></td>
+<td><code>messages</code>: <code>[[uri, payload], …]</code></td>
+<td><code>[{ &quot;uri&quot;: …, &quot;accepted&quot;: true }, …]</code></td>
+</tr>
+</tbody></table></div>
+<p>There is no tool for <code>observe</code>. A rig&#39;s programs are listed as MCP resources.</p>
+<h2 id="mcp-two-gaps-against-a-standard-bytes-node"><a href="#mcp-two-gaps-against-a-standard-bytes-node">Two gaps against a standard bytes node</a></h2>
+<p>Every <code>b3nd-free</code> image, and <code>conformance/node.rig.ts</code>, is a bytes node: it
+stores each payload as opaque bytes. Assistants speak JSON. Today the two do not
+meet.</p>
+<ol>
+<li><strong>Stored bytes arrive as index-keyed objects.</strong> A note a web app wrote as the
+bytes of <code>{&quot;text&quot;:&quot;hi&quot;}</code> reaches the assistant as
+<code>{&quot;0&quot;:123,&quot;1&quot;:34,&quot;2&quot;:116,…}</code>: one JSON key per byte. It is unreadable and
+costs a token or more per byte.</li>
+<li><strong>A JSON write is acknowledged and not stored.</strong> <code>b3nd_receive</code> with a JSON
+payload answers <code>accepted: true</code>, and a read of the same URI then finds
+nothing. Directly on a bytes rig the payload never becomes bytes; through an
+<code>HttpClient</code> hop the client refuses the non-bytes payload, and the refusal is
+lost because the rig acknowledges before its connections have answered.</li>
+</ol>
+<p>The second is the false acknowledgement described in the protocol document,
+section 8, item 2, showing up in the most ordinary composition there is: an
+assistant writing a note.</p>
+<h2 id="mcp-a-rig-that-closes-both-with-the-released-packages"><a href="#mcp-a-rig-that-closes-both-with-the-released-packages">A rig that closes both, with the released packages</a></h2>
+<p><code>conformance/assistant.rig.ts</code> is a client of
+a node that is already running. It encodes a JSON value to bytes once on the way
+in, decodes bytes that hold JSON on the way out, and returns other bytes as
+<code>{ &quot;$bytes&quot;: &quot;&lt;base64&gt;&quot; }</code>. It is a plain object with the four operations, not a
+<code>Rig</code>, so <code>accepted</code> is the node&#39;s own answer after the round trip.</p>
+<pre><code class="language-sh">B3ND_NODE=http://127.0.0.1:9942 bnd node --rig conformance/assistant.rig.ts --mcp
+</code></pre>
+<p>As an MCP server entry in an assistant&#39;s configuration:</p>
+<pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;b3nd&quot;: {
+      &quot;command&quot;: &quot;bnd&quot;,
+      &quot;args&quot;: [&quot;node&quot;, &quot;--rig&quot;, &quot;conformance/assistant.rig.ts&quot;, &quot;--mcp&quot;],
+      &quot;env&quot;: { &quot;B3ND_NODE&quot;: &quot;http://127.0.0.1:9942&quot; }
+    }
+  }
+}
+</code></pre>
+<p>Checked on 2026-12-18 against the reference node and against a node written from
+the binding document: an assistant wrote a note, read it back as JSON, listed
+the prefix, read a note another client had written, and got the node&#39;s own
+refusal for a URI the node does not accept.</p>
+<h2 id="mcp-what-the-transport-now-offers-unreleased"><a href="#mcp-what-the-transport-now-offers-unreleased">What the transport now offers (unreleased)</a></h2>
+<p>Both gaps have an answer on this branch, for operators who build their own MCP
+server from this package. <code>bnd</code> does not use them yet: it pins the released
+<code>b3nd-move</code>.</p>
+<ul>
+<li><strong><code>mcpJsonOverBytes()</code></strong> (<code>./codecs/mcp</code>): the same translation as the rig
+above, at the transport&#39;s edge. A JSON payload is stored as its JSON bytes,
+stored JSON bytes are read back as JSON, other bytes as
+<code>{ &quot;$bytes&quot;: &quot;&lt;base64&gt;&quot; }</code>, and <code>null</code> still deletes. It gives up byte
+identity; <code>mcpResourcePerSlot</code> keeps it.</li>
+<li><strong><code>ack: &quot;settled&quot;</code></strong> on <code>buildMcpServer</code> / <code>mcpHttpApi</code>: <code>b3nd_receive</code>
+answers once every connection has answered, so <code>accepted: true</code> means stored.</li>
+</ul>
+<pre><code class="language-ts">mcpHttpApi(rig, { codec: mcpJsonOverBytes(), ack: &quot;settled&quot; });
+</code></pre>
+<p><code>src/mcp/http/assistant.test.ts</code> runs an assistant against a bytes node three
+ways: the released behaviour (told accepted, nothing stored), <code>ack: &quot;settled&quot;</code>
+alone (told the truth), and both together (writes and reads as JSON).</p>
+<h2 id="mcp-still-open"><a href="#mcp-still-open">Still open</a></h2>
+<ul>
+<li>No tool for <code>observe</code>: an assistant polls.</li>
+<li><code>bnd node --mcp</code> needs a way to choose the codec and the acknowledgement.</li>
+<li>Which acknowledgement should be the default is a protocol question, not MCP&#39;s
+alone.</li>
+</ul>
 </article>
   </main>
 </div>

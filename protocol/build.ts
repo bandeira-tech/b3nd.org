@@ -2,7 +2,8 @@
  * Regenerates /protocol/index.html from the two markdown sources.
  *
  *   deno run -A protocol/build.ts \
- *     ../b3nd-core/docs/protocol.md ../b3nd-move/docs/http-binding.md
+ *     ../b3nd-core/docs/protocol.md ../b3nd-move/docs/http-binding.md \
+ *     ../b3nd-move/docs/mcp-notes.md
  *
  * The site has no build step. This is an authoring script: run it when
  * the markdown changes and commit the HTML it writes. The markdown in
@@ -10,7 +11,7 @@
  */
 import { marked } from "npm:marked@12";
 
-const [protocolPath, bindingPath] = Deno.args;
+const [protocolPath, bindingPath, mcpPath] = Deno.args;
 if (!protocolPath || !bindingPath) {
   console.error("usage: build.ts <protocol.md> <http-binding.md>");
   Deno.exit(2);
@@ -32,7 +33,7 @@ function render(path: string, id: string): Part {
   const title = (md.match(/^# (.+)$/m)?.[1] ?? id).trim();
   md = md.replace(/^# .+\n/, "");
   // Cross-document links point at files that do not exist on the site.
-  md = md.replace(/\[([^\]]+)\]\(\.\.\/[^)]+\)/g, "$1");
+  md = md.replace(/\[([^\]]+)\]\(\.\.?\/[^)]+\)/g, "$1");
   const toc: Part["toc"] = [];
   let html = marked.parse(md, { gfm: true }) as string;
   html = html.replace(/<h2>(.*?)<\/h2>/g, (_m, inner) => {
@@ -50,6 +51,7 @@ function render(path: string, id: string): Part {
 }
 
 const parts = [render(protocolPath, "protocol"), render(bindingPath, "http")];
+if (mcpPath) parts.push(render(mcpPath, "mcp"));
 const nav = parts.map((p) =>
   `<p class="toc-part"><a href="#${p.id}">${p.title}</a></p><ol>` +
   p.toc.map((t) => `<li><a href="#${t.id}">${t.text}</a></li>`).join("") +
