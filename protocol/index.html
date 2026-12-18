@@ -303,6 +303,16 @@ that disconnects cannot learn what it missed.</li>
 although the caller caused it. The stores now mark them with a code and the
 HTTP binding answers <code>400</code> (unreleased). The other transports still report a
 failure.</li>
+<li><strong>A locator grammar from a standard.</strong> The <code>b3nd-save</code> stores share a pattern
+syntax of their own (<code>?</code>, <code>*</code>, <code>**</code>). A spike there (branch
+<code>spike/uri-template-locators</code>) reads an RFC 6570 URI Template with a variable
+left out as a query: <code>…/users/alice/notes/{id}</code> names every note of one user,
+and the same template builds the URI on <code>receive</code>. It is not part of this
+draft. It would change little here: section 3 already treats a locator as
+opaque, and <code>{</code> and <code>}</code> cannot appear in a URI, so a template passes through
+every node that does not execute it and is never mistaken for a URI. What is
+open is whether <code>observe</code> and <code>status().resources</code> should match templates
+too, and whether the template then replaces the wildcards of 2.3.</li>
 </ol>
 </article>
 <article id="http"><h1>The b3nd HTTP binding — draft 0</h1><p><strong>Status:</strong> draft 0, 2026-12-18. Descriptive, not yet frozen.</p>
