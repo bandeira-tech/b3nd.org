@@ -228,6 +228,17 @@ function plan(template, params = {}) {
     const canBeHole = (part.operator === "" || part.operator === "+") && part.names.length === 1;
     if (canBeHole && valueOf(params, part.names[0]) === void 0) {
       const name = part.names[0];
+      if (bound.some((b) => b.kind === "literal" && b.text.includes("?"))) {
+        throw new TemplateError(
+          `{${name}} is in the query string and has no value. Only the path can be ranged over`
+        );
+      }
+      const other = part.operator === "+" && bound.find((b) => b.kind === "hole" && b.many);
+      if (other) {
+        throw new TemplateError(
+          `{+${other.name}} and {+${name}} are both left out, so what each held cannot be told apart. Only one variable can span path segments`
+        );
+      }
       const previous = bound[bound.length - 1];
       const before = bound[bound.length - 2];
       const neighbour = previous?.kind === "hole" ? previous : previous?.kind === "literal" && !previous.text.includes("/") && before?.kind === "hole" ? before : void 0;
