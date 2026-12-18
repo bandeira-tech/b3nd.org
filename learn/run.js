@@ -124,6 +124,8 @@ function stepView(step, ctx, keep) {
     for (const sync of syncs) sync();
     button.disabled = false;
     button.textContent = "Run again";
+    // A disabled button drops the focus it had; hand it back.
+    if (document.activeElement === document.body) button.focus({ preventScroll: true });
   });
   li.append(...kids(
     el("h3", { text: step.title }),
