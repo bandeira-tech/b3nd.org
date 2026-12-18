@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050807" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFCF8" media="(prefers-color-scheme: light)">
+<title>b3nd · the protocol, draft 0</title>
+<meta name="description" content="The b3nd protocol and its HTTP binding, written down precisely enough to reimplement: two shapes, four operations, and what goes on the wire.">
+<link rel="canonical" href="https://b3nd.org/protocol/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/brand/b3nd.css">
+<script defer src="/brand/b3nd.js"></script>
+<script>try{var m=localStorage.getItem("b3nd.mode");if(m)document.documentElement.dataset.mode=m}catch(e){}</script>
+<style>
+:root{
+  --black:#050807;--white:#FFFCF8;--green:#39FF88;--pink:#FF3FB7;--pink-deep:#B30880;
+  --mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",monospace;
+  --sans:"Inter",system-ui,-apple-system,sans-serif;--b3nd-prose:var(--sans);
+  --bg:var(--black);--ink:var(--white);--accent:var(--green);
+}
+@media (prefers-color-scheme: light){:root:not([data-mode="dark"]){
+  --bg:var(--white);--ink:var(--black);--accent:color-mix(in srgb,var(--pink-deep),var(--black) 12%);
+}}
+html[data-mode="light"]{--bg:var(--white);--ink:var(--black);--accent:color-mix(in srgb,var(--pink-deep),var(--black) 12%)}
+html[data-mode="dark"]{--bg:var(--black);--ink:var(--white);--accent:var(--green)}
+:root{
+  --ink-dim:color-mix(in srgb,var(--ink) 66%,var(--bg) 34%);
+  --ink-mute:color-mix(in srgb,var(--ink) 52%,var(--bg) 48%);
+  --panel:color-mix(in srgb,var(--bg) 93%,var(--ink) 7%);
+  --rule:color-mix(in srgb,var(--bg) 85%,var(--ink) 15%);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration-color:var(--rule);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--accent)}
+.top{position:sticky;top:0;z-index:5;display:flex;gap:16px;align-items:center;padding:12px clamp(16px,4vw,40px);
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--rule);
+  font:500 12px/1 var(--mono);letter-spacing:.04em}
+.top .brand{font:400 20px/1 var(--sans);text-decoration:none;padding-bottom:.35em}
+.top .crumb{color:var(--ink-mute)}
+.top .spacer{flex:1}
+.top a.link{color:var(--ink-dim);text-decoration:none;padding:8px 2px}
+.top a.link:hover{color:var(--accent)}
+.top button{font:inherit;color:var(--ink-dim);background:none;border:1px solid var(--rule);border-radius:8px;padding:7px 10px;cursor:pointer}
+.top button:hover{color:var(--ink);border-color:var(--ink-mute)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:48px;max-width:1120px;margin:0 auto;padding:40px clamp(16px,4vw,40px) 96px}
+@media (min-width:960px){.wrap{grid-template-columns:240px minmax(0,1fr)}}
+nav.toc{font:400 13px/1.5 var(--sans);color:var(--ink-dim)}
+@media (min-width:960px){nav.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 100px);overflow:auto}}
+nav.toc .toc-part{margin:0 0 6px;font:500 11px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-mute)}
+nav.toc ol{list-style:none;margin:0 0 24px;padding:0}
+nav.toc li{margin:4px 0}
+nav.toc a{text-decoration:none}
+nav.toc a:hover{color:var(--accent)}
+.lede{max-width:68ch;margin:0 0 40px;padding:20px 22px;border:1px solid var(--rule);border-radius:14px;background:var(--panel);color:var(--ink-dim)}
+.lede strong{color:var(--ink);font-weight:500}
+.lede code{white-space:nowrap}
+article{max-width:74ch}
+article + article{margin-top:96px;padding-top:56px;border-top:1px solid var(--rule)}
+h1{font:300 clamp(30px,5vw,44px)/1.12 var(--sans);letter-spacing:-.02em;margin:0 0 28px}
+h2{font:500 21px/1.3 var(--sans);letter-spacing:-.01em;margin:56px 0 14px}
+h2 a{text-decoration:none}
+h3{font:600 15px/1.4 var(--sans);margin:32px 0 10px}
+p,li{color:var(--ink-dim)}
+p strong,li strong{color:var(--ink);font-weight:600}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+code{font:400 .88em/1.5 var(--mono);background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:1px 5px;color:var(--ink)}
+pre{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px 18px;overflow:auto;margin:18px 0}
+pre code{background:none;border:0;padding:0;font-size:13px;line-height:1.6}
+.table{overflow-x:auto;margin:18px 0;border:1px solid var(--rule);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--rule)}
+tr:last-child td{border-bottom:0}
+th{font:500 11px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-mute);background:var(--panel)}
+td{color:var(--ink-dim)}
+td:first-child code{white-space:nowrap}
+th:last-child,td:last-child{min-width:260px}
+blockquote{margin:18px 0;padding:2px 18px;border-left:2px solid var(--accent);color:var(--ink-dim)}
+footer{max-width:1120px;margin:0 auto;padding:28px clamp(16px,4vw,40px) 64px;border-top:1px solid var(--rule);color:var(--ink-mute);font:400 13px/1.6 var(--sans)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="b3nd home"><b-3>b3nd</b-3></a>
+  <span class="crumb">protocol · draft 0</span>
+  <span class="spacer"></span>
+  <a class="link" href="/demo/">demo</a>
+  <a class="link" href="https://github.com/bandeira-tech">source</a>
+  <button type="button" id="mode" aria-label="Switch between light and dark">light / dark</button>
+</header>
+<div class="wrap">
+  <nav class="toc" aria-label="Contents"><p class="toc-part"><a href="#protocol">The b3nd protocol — draft 0</a></p><ol><li><a href="#protocol-1-two-shapes">1. Two shapes</a></li><li><a href="#protocol-2-the-operations">2. The operations</a></li><li><a href="#protocol-3-uris-and-locators">3. URIs and locators</a></li><li><a href="#protocol-4-errors">4. Errors</a></li><li><a href="#protocol-5-composition">5. Composition</a></li><li><a href="#protocol-6-what-the-protocol-does-not-define">6. What the protocol does not define</a></li><li><a href="#protocol-7-bindings">7. Bindings</a></li><li><a href="#protocol-8-open-in-draft-0">8. Open in draft 0</a></li></ol><p class="toc-part"><a href="#http">The b3nd HTTP binding — draft 0</a></p><ol><li><a href="#http-1-shape">1. Shape</a></li><li><a href="#http-2-two-framings">2. Two framings</a></li><li><a href="#http-3-status">3. status</a></li><li><a href="#http-4-receive">4. receive</a></li><li><a href="#http-5-read">5. read</a></li><li><a href="#http-6-observe">6. observe</a></li><li><a href="#http-7-errors">7. Errors</a></li><li><a href="#http-8-what-the-binding-leaves-to-others">8. What the binding leaves to others</a></li><li><a href="#http-9-known-gaps">9. Known gaps</a></li><li><a href="#http-10-checking-a-node">10. Checking a node</a></li></ol></nav>
+  <main>
+    <div class="lede">
+      <p><strong>Two shapes and four operations.</strong> An output is <code>[uri, payload]</code>. A node is anything that answers <code>receive</code>, <code>read</code>, <code>observe</code> and <code>status</code>. This page is everything two independent implementations have to agree on.</p>
+      <p>It is a draft, written from the running code. The <a href="/demo/">demo</a> on this site talks to a node that was written from this page alone, and both that node and the reference node pass the same black-box checks.</p>
+    </div>
+    <article id="protocol"><h1>The b3nd protocol — draft 0</h1><p><strong>Status:</strong> draft 0, 2026-12-18. Descriptive, not yet frozen.</p>
+<p>b3nd has been described as a framework. This document describes it as a
+protocol: the small set of things two independent implementations have to agree
+on to work together, with nothing else in it.</p>
+<p>It was written from <code>src/types/types.ts</code> at <code>b3nd-core</code> 0.26.1 and from the
+behaviour of a running node. It contains no rule the code does not already
+follow. Where the code leaves something to convention, the document says whose
+convention it is. Section 8 lists what is still undecided.</p>
+<p>The words MUST, SHOULD and MAY are used as in RFC 2119.</p>
+<h2 id="protocol-1-two-shapes"><a href="#protocol-1-two-shapes">1. Two shapes</a></h2>
+<p>Everything in b3nd is built from two shapes.</p>
+<p><strong>An output</strong> is a pair:</p>
+<pre><code>[uri, payload]
+</code></pre>
+<p><code>uri</code> is a non-empty string. <code>payload</code> is anything. The protocol never looks
+inside it.</p>
+<p><strong>A node</strong> is anything that answers four operations:</p>
+<pre><code>receive(outputs)           → one result per output
+read(locators)             → one output per locator
+observe(locators, signal)  → a stream of batches of URIs
+status()                   → what this node is and what it serves
+</code></pre>
+<p>A database adapter is a node. A client that forwards to a remote node is a node.
+A router that fans out to several nodes is a node. An application talks to one
+node and cannot tell which of these it is.</p>
+<h2 id="protocol-2-the-operations"><a href="#protocol-2-the-operations">2. The operations</a></h2>
+<h3 id="protocol-2-1-receive">2.1 <code>receive</code></h3>
+<p><code>receive</code> is the only way state changes. The caller hands over a list of
+outputs. The node answers with exactly one result per output, in the same order:</p>
+<pre><code>{ accepted: boolean, error?: string, errorDetail?: object }
+</code></pre>
+<p>Each output is judged on its own. A node MAY accept some outputs in a batch and
+refuse others. What a node does with an accepted output is its role: a store
+persists it, an audit node appends it, a forwarder passes it on, a sender hands
+it to an outside service.</p>
+<h3 id="protocol-2-2-read">2.2 <code>read</code></h3>
+<p>The caller hands over a list of locators (section 3). The node answers with
+exactly one output per locator, in the same order. The first element of each
+output echoes the locator the caller sent, so results can be paired with
+requests by position or by lookup.</p>
+<p>The payload is whatever the executing node defines for that locator: a stored
+value, a listing, a computed answer. In particular, <strong>what a miss looks like is
+carried in the payload</strong>. It is not an error.</p>
+<h3 id="protocol-2-3-observe">2.3 <code>observe</code></h3>
+<p>The caller hands over a list of locators and a cancellation signal. The node
+yields batches. Each batch is a non-empty list of concrete URIs that changed and
+matched one of the locators.</p>
+<p>A batch says which URIs changed and nothing about their content. The observer
+calls <code>read</code> for the ones it cares about. Locators are matched against URIs as
+segment globs: <code>*</code> matches within one path segment, <code>**</code> matches any depth.</p>
+<p>The stream ends when the caller cancels. Nothing is replayed: an observer sees
+changes from the moment it subscribed.</p>
+<h3 id="protocol-2-4-status">2.4 <code>status</code></h3>
+<pre><code>{
+  status: &quot;healthy&quot; | &quot;degraded&quot; | &quot;unhealthy&quot;,
+  message?: string,
+  schema?: string[],
+  fns?: string[],
+  resources?: { read?: string[], observe?: string[], receive?: string[] },
+  details?: object
+}
+</code></pre>
+<p><code>resources</code> lists the URI prefixes the node serves under each operation. It is
+the discovery surface: a caller reads it to learn where it may write, read or
+subscribe. A node that serves a prefix for reading only says so by listing it
+under <code>read</code> alone.</p>
+<p><code>status</code> is what makes something a node. A thing that only receives, only reads
+or only observes is still a node as long as it also answers <code>status</code>.</p>
+<h2 id="protocol-3-uris-and-locators"><a href="#protocol-3-uris-and-locators">3. URIs and locators</a></h2>
+<p>A <strong>URI</strong> names exactly one resource. <code>receive</code> takes URIs, and <code>observe</code> yields
+them.</p>
+<p>A <strong>locator</strong> is any string a caller passes to <code>read</code> or <code>observe</code>: a bare URI,
+a pattern with wildcards, or a URI carrying request-time directives such as
+<code>?fn=ls</code>. Every URI is a locator. Not every locator is a URI.</p>
+<p>The protocol treats both as opaque. It routes them by string pattern and hands
+them to the executing node unchanged. Scheme names, path layout and the grammar
+of directives belong to the protocols built on top and to the node that executes
+the call.</p>
+<h2 id="protocol-4-errors"><a href="#protocol-4-errors">4. Errors</a></h2>
+<p>There are two channels, and they do not overlap.</p>
+<ul>
+<li><strong>In the payload:</strong> everything a node decides. A refusal is <code>accepted: false</code>.
+A miss, an access denial or a domain error on <code>read</code> is a payload, in the
+executing node&#39;s convention.</li>
+<li><strong>Thrown:</strong> everything that kept the call from being decided. The network is
+down, no route accepts the URI, the locator breaks the executing node&#39;s
+grammar.</li>
+</ul>
+<p>A caller that gets an answer got a decision. A caller that gets an exception did
+not.</p>
+<h2 id="protocol-5-composition"><a href="#protocol-5-composition">5. Composition</a></h2>
+<p>Because a client of a node has the same four operations as the node, nodes nest.
+The reference composer is the <code>Rig</code>, which holds a table of connections, each
+binding a node to URI patterns per operation:</p>
+<ul>
+<li><code>receive</code> is delivered to <strong>every</strong> connection whose pattern matches.</li>
+<li><code>read</code> goes to the <strong>first</strong> connection whose pattern matches. There is no
+fall-through and no merging.</li>
+<li><code>observe</code> subscribes on the connections whose patterns match.</li>
+</ul>
+<p>A rig is itself a node, so a rig can be a connection in another rig, in the same
+process or across a transport. This is what lets the same application run
+against a store in the browser, then against a remote node, then against a
+router in front of several nodes, with no change to the application.</p>
+<p>The fan-out on <code>receive</code> is also how a second copy, an audit trail or a backup
+is added: a new connection under the same pattern, with no change to the
+application or to the other connections.</p>
+<h2 id="protocol-6-what-the-protocol-does-not-define"><a href="#protocol-6-what-the-protocol-does-not-define">6. What the protocol does not define</a></h2>
+<p>Each of these is deliberately outside, and has an owner.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Not defined here</th>
+<th>Belongs to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>URI schemes and path layout</td>
+<td>the protocol built on top</td>
+</tr>
+<tr>
+<td>Locator grammar (listing, filtering, paging)</td>
+<td>the executing node; the <code>b3nd-save</code> stores share one</td>
+</tr>
+<tr>
+<td>Payload format and meaning</td>
+<td>the application and the protocol built on top</td>
+</tr>
+<tr>
+<td>Identity, signatures, encryption, access rules</td>
+<td><code>b3nd-canon</code> and the protocols that use it</td>
+</tr>
+<tr>
+<td>Where and how data is stored</td>
+<td>the node operator</td>
+</tr>
+<tr>
+<td>Ordering and agreement between nodes</td>
+<td>the protocol built on top</td>
+</tr>
+<tr>
+<td>Payment or any condition for acceptance</td>
+<td>the node; it refuses with <code>accepted: false</code></td>
+</tr>
+<tr>
+<td>How the four operations travel</td>
+<td>a binding (section 7)</td>
+</tr>
+</tbody></table></div>
+<p>The core takes no position on any of them, and that is the design: a node that
+cannot read a payload can still carry it, store it and announce that it changed.</p>
+<h2 id="protocol-7-bindings"><a href="#protocol-7-bindings">7. Bindings</a></h2>
+<p>A binding maps the four operations onto a transport. <code>b3nd-move</code> implements
+four: HTTP, WebSocket, gRPC-over-HTTP and MCP.</p>
+<p>Only the HTTP binding is written down so far, in <code>b3nd-move</code>,
+<code>docs/http-binding.md</code>. It comes with a dependency-free client and a black-box
+conformance runner under <code>b3nd-move/conformance/</code>.</p>
+<h2 id="protocol-8-open-in-draft-0"><a href="#protocol-8-open-in-draft-0">8. Open in draft 0</a></h2>
+<ol>
+<li><strong>Versioning.</strong> A node has no way to say which draft of this protocol, or
+which wire codec, it speaks.</li>
+<li><strong>What <code>accepted: true</code> promises.</strong> Stored, or accepted for storing? Applied
+as a whole batch, or output by output? Today the reference <code>Rig</code> answers once
+its programs have accepted an output and before its connections have stored
+it, so a caller that needs certainty reads the output back.</li>
+<li><strong>Deleting.</strong> The <code>b3nd-save</code> stores delete on <code>receive([[uri, null]])</code>. Is
+that part of the protocol, or a convention of one family of nodes?</li>
+<li><strong>The shape of a miss.</strong> <code>undefined</code> in process, <code>null</code> over HTTP. One should
+be chosen.</li>
+<li><strong>Observing from a point in the past.</strong> There is no cursor, so an observer
+that disconnects cannot learn what it missed.</li>
+<li><strong>Grammar errors.</strong> They are thrown, which over HTTP reads as a server
+failure although the caller caused it.</li>
+</ol>
+</article>
+<article id="http"><h1>The b3nd HTTP binding — draft 0</h1><p><strong>Status:</strong> draft 0, 2026-12-18. Descriptive, not yet frozen.</p>
+<p>This document says what goes on the wire when a b3nd node is reached over HTTP,
+precisely enough that someone who has never seen this repository can write a
+client or a node that interoperates with ours.</p>
+<p>It was written from the code in this repository (<code>src/http/</code>, <code>src/codecs/</code>) at
+<code>b3nd-move</code> 0.21.0 and then checked against a running node by a client written
+from this text alone (<code>conformance/pin.js</code>, which
+imports nothing from b3nd). Where the code leaves a choice to the operator, the
+document says so. Section 9 lists what is known to be missing.</p>
+<p>The operations themselves (what <code>receive</code>, <code>read</code>, <code>observe</code> and <code>status</code> mean)
+are defined in <code>b3nd-core</code>, <code>docs/protocol.md</code>. This document only maps them
+onto HTTP.</p>
+<p>The words MUST, SHOULD and MAY are used as in RFC 2119.</p>
+<p><strong>About the examples.</strong> URIs in this document look like
+<code>mutable://open/notes/1</code>. To the binding that is only a string. <code>mutable</code> and
+<code>open</code> come from conventions defined above this layer (an overwritable value,
+writable by anyone); a node is free to accept or refuse any URI it likes, and
+says which in <code>status().resources</code>.</p>
+<h2 id="http-1-shape"><a href="#http-1-shape">1. Shape</a></h2>
+<p>A node exposes four routes under one base URL:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Request</th>
+<th>Success response</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>status</code></td>
+<td><code>GET  /api/v1/status</code></td>
+<td><code>application/json</code></td>
+</tr>
+<tr>
+<td><code>receive</code></td>
+<td><code>POST /api/v1/receive?u=&lt;url-list&gt;</code> with a body</td>
+<td><code>application/json</code></td>
+</tr>
+<tr>
+<td><code>read</code></td>
+<td><code>POST /api/v1/read?u=&lt;url-list&gt;</code>, no body</td>
+<td><code>application/octet-stream</code></td>
+</tr>
+<tr>
+<td><code>observe</code></td>
+<td><code>POST /api/v1/observe?u=&lt;url-list&gt;</code>, no body</td>
+<td><code>application/x-ndjson</code>, streamed</td>
+</tr>
+</tbody></table></div>
+<p>There is no per-application route. Everything an application does goes through
+these four.</p>
+<p>A node MAY decline an operation. It then leaves the operation out of
+<code>status().resources</code> and SHOULD answer its route with <code>501</code>.</p>
+<p>The strings a caller sends (URIs for <code>receive</code>, locators for <code>read</code> and
+<code>observe</code>) always travel in the <code>u</code> query parameter, never in the body. A proxy,
+a gateway or an access rule can therefore decide on a request without parsing
+its body.</p>
+<h2 id="http-2-two-framings"><a href="#http-2-two-framings">2. Two framings</a></h2>
+<p>Both are length-prefixed and big-endian. Neither inspects what it carries.</p>
+<h3 id="http-2-1-bytes-list">2.1 bytes-list</h3>
+<pre><code>bytes-list(lenSize) = slot × N           read until the buffer ends
+slot                = &lt;length: lenSize bytes, unsigned, big-endian&gt;&lt;bytes&gt;
+</code></pre>
+<p><code>lenSize</code> is 2 (a slot holds at most 65,535 bytes) or 4 (at most 4,294,967,295
+bytes). A zero-length slot is valid. A buffer that ends inside a length prefix
+or inside a slot is malformed.</p>
+<h3 id="http-2-2-url-list">2.2 url-list</h3>
+<p>A url-list packs one or more strings into a single query-safe token.</p>
+<pre><code>url-list = base64url( bytes-list(2) of UTF-8(string) for each string )
+</code></pre>
+<p><code>base64url</code> is RFC 4648 section 5 (<code>-</code> and <code>_</code> in place of <code>+</code> and <code>/</code>) with the
+trailing <code>=</code> padding removed. The list MUST NOT be empty and no string in it may
+be empty. Each string is at most 65,535 bytes of UTF-8. A node SHOULD refuse
+more than 1,024 strings in one list. These are the format&#39;s ceilings. Proxies
+commonly cap a whole URL near 8 KB, so a caller with many or long strings SHOULD
+split them across requests.</p>
+<p>Worked example, one URI:</p>
+<pre><code>string            mutable://open/notes/1
+bytes-list(2)     00 16 6d 75 74 61 62 6c 65 3a 2f 2f 6f 70 65 6e
+                  2f 6e 6f 74 65 73 2f 31
+url-list          ABZtdXRhYmxlOi8vb3Blbi9ub3Rlcy8x
+</code></pre>
+<h2 id="http-3-status"><a href="#http-3-status">3. <code>status</code></a></h2>
+<pre><code>GET /api/v1/status
+</code></pre>
+<p>The response body is a JSON object:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>status</code></td>
+<td><code>&quot;healthy&quot;</code>, <code>&quot;degraded&quot;</code> or <code>&quot;unhealthy&quot;</code></td>
+<td>required</td>
+</tr>
+<tr>
+<td><code>message</code></td>
+<td>string</td>
+<td>optional, human-readable</td>
+</tr>
+<tr>
+<td><code>schema</code></td>
+<td>string[]</td>
+<td>optional, names of what the node stores; opaque to callers</td>
+</tr>
+<tr>
+<td><code>fns</code></td>
+<td>string[]</td>
+<td>optional, read functions the node offers (see 8.2); <code>read</code> is the plain read</td>
+</tr>
+<tr>
+<td><code>resources</code></td>
+<td><code>{ read?: string[], observe?: string[], receive?: string[] }</code></td>
+<td>optional, URI prefixes served per operation</td>
+</tr>
+<tr>
+<td><code>details</code></td>
+<td>object</td>
+<td>optional, free-form</td>
+</tr>
+<tr>
+<td><code>wire</code></td>
+<td><code>{ binding: string, codec?: string }</code></td>
+<td>optional, the binding and body codec this endpoint speaks (new in draft 0)</td>
+</tr>
+</tbody></table></div>
+<p>The HTTP status is <code>200</code> when <code>status</code> is <code>&quot;healthy&quot;</code> and <code>503</code> otherwise. The
+body is the answer in both cases, so a client MUST parse it either way. An
+operator MAY merge extra top-level fields into the object.</p>
+<p><code>resources</code> is the discovery surface. A client that wants to know where it may
+write looks for a prefix under <code>receive</code>; one that wants live updates looks for
+a prefix present under both <code>receive</code> and <code>observe</code>.</p>
+<p>Example, from a node with one in-memory bytes store:</p>
+<pre><code class="language-json">{
+  &quot;status&quot;: &quot;healthy&quot;,
+  &quot;schema&quot;: [&quot;entity:bytes&quot;],
+  &quot;fns&quot;: [&quot;read&quot;, &quot;ls&quot;, &quot;count&quot;, &quot;find&quot;],
+  &quot;resources&quot;: { &quot;read&quot;: [&quot;**&quot;], &quot;observe&quot;: [&quot;**&quot;], &quot;receive&quot;: [&quot;**&quot;] }
+}
+</code></pre>
+<h2 id="http-4-receive"><a href="#http-4-receive">4. <code>receive</code></a></h2>
+<pre><code>POST /api/v1/receive?u=&lt;url-list of URIs&gt;
+Content-Type: application/octet-stream
+
+&lt;bytes-list(4) of payloads&gt;
+</code></pre>
+<p>The i-th payload in the body belongs to the i-th URI in <code>u</code>. The two counts MUST
+match. Payloads are opaque bytes: the binding never parses them. An application
+that works in JSON encodes each value to bytes once, at its own edge, and
+decodes it again when it reads.</p>
+<p>On success the response is <code>200</code> with a JSON array holding exactly one result
+per output, in request order:</p>
+<pre><code class="language-json">[{ &quot;accepted&quot;: true }, { &quot;accepted&quot;: false, &quot;error&quot;: &quot;why not&quot; }]
+</code></pre>
+<p><code>accepted</code> is required. <code>error</code> is a string present when a node refuses an
+output. <code>errorDetail</code> MAY carry a structured form. A <code>200</code> therefore does not
+mean every output was accepted; the client MUST read each result.</p>
+<p>Worked example, writing <code>{&quot;text&quot;:&quot;hi&quot;}</code> to the URI above:</p>
+<pre><code>POST /api/v1/receive?u=ABZtdXRhYmxlOi8vb3Blbi9ub3Rlcy8x
+body   00 00 00 0d 7b 22 74 65 78 74 22 3a 22 68 69 22 7d
+→ 200  [{&quot;accepted&quot;:true}]
+</code></pre>
+<h2 id="http-5-read"><a href="#http-5-read">5. <code>read</code></a></h2>
+<pre><code>POST /api/v1/read?u=&lt;url-list of locators&gt;
+</code></pre>
+<p>No request body. On success the response is <code>200</code>, <code>application/octet-stream</code>,
+holding an <strong>outputs-frame</strong>: exactly one slot per locator, in request order.</p>
+<pre><code>outputs-frame = slot × N                 read until the buffer ends
+slot          = &lt;flag: 1 byte&gt;
+                &lt;uri-length: 2 bytes, unsigned, big-endian&gt;&lt;uri: UTF-8&gt;
+                &lt;payload-length: 4 bytes, unsigned, big-endian&gt;&lt;payload&gt;
+</code></pre>
+<ul>
+<li>The <code>uri</code> in each slot echoes the locator the caller sent, so results pair
+with requests by position or by lookup.</li>
+<li><code>flag = 1</code>: the payload is raw bytes, delivered untouched.</li>
+<li><code>flag = 0</code>: the payload is a UTF-8 JSON text. A zero-length payload under
+<code>flag = 0</code> means JSON <code>null</code>.</li>
+<li>Any other flag value is malformed.</li>
+</ul>
+<p>A stored value that was written as bytes comes back under <code>flag = 1</code>. A value
+the node computes (a listing, a count) comes back under <code>flag = 0</code>.</p>
+<p><strong>Miss.</strong> What &quot;nothing is stored here&quot; looks like is the executing node&#39;s
+convention, carried in the payload. The bytes stores in <code>b3nd-save</code> answer a
+miss with an absent payload, which arrives as <code>null</code> (<code>flag = 0</code>, zero length).
+A stored empty value is different: <code>flag = 1</code>, zero length.</p>
+<p>Worked example, reading the URI written above and one that does not exist:</p>
+<pre><code>POST /api/v1/read?u=&lt;url-list of mutable://open/notes/1, mutable://open/notes/none&gt;
+→ 200
+01 00 16 6d 75 74 61 62 6c 65 3a 2f 2f 6f 70 65 6e 2f 6e 6f 74 65 73 2f 31
+   00 00 00 0d 7b 22 74 65 78 74 22 3a 22 68 69 22 7d
+00 00 19 6d 75 74 61 62 6c 65 3a 2f 2f 6f 70 65 6e 2f 6e 6f 74 65 73 2f 6e
+   6f 6e 65 00 00 00 00
+</code></pre>
+<h2 id="http-6-observe"><a href="#http-6-observe">6. <code>observe</code></a></h2>
+<pre><code>POST /api/v1/observe?u=&lt;url-list of locators&gt;
+</code></pre>
+<p>No request body. On success the response is <code>200</code> and stays open. Each line is
+one JSON array of strings, terminated by <code>\n</code>: the batch of URIs that changed
+and matched one of the caller&#39;s locators.</p>
+<pre><code>[&quot;mutable://open/notes/1&quot;]
+[&quot;mutable://open/notes/2&quot;,&quot;mutable://open/notes/3&quot;]
+</code></pre>
+<p>A frame says <em>which</em> URIs changed, never their content. The observer reads the
+ones it cares about. A client MUST ignore any line that is not a JSON array of
+strings.</p>
+<p>The caller ends the subscription by closing the connection. A node SHOULD send
+<code>X-Accel-Buffering: no</code> so reverse proxies do not buffer the stream.</p>
+<p>Locators are patterns. <code>&lt;prefix&gt;/*</code> matches URIs one segment below the prefix
+and <code>&lt;prefix&gt;/**</code> matches at any depth. A bare prefix with no wildcard matches
+only that exact URI, so it never fires for the things stored under it. Patterns
+on <code>observe</code> take no <code>fn=</code>.</p>
+<p>A frame boundary carries no meaning: one <code>receive</code> of two outputs may arrive as
+one frame or as two. The stream has no heartbeat, so a quiet subscription and a
+dead connection look the same to the caller.</p>
+<p>Nothing is replayed: a caller sees changes from the moment it subscribed.</p>
+<h2 id="http-7-errors"><a href="#http-7-errors">7. Errors</a></h2>
+<p>Two channels, and they do not overlap.</p>
+<p><strong>Refusals and domain results travel in the payload.</strong> A node that refuses one
+output says so in that output&#39;s result (section 4). A miss is a payload (section
+5).</p>
+<p><strong>Wire failures use the HTTP status with a plain-text body</strong>, no envelope:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>400</code></td>
+<td>missing or malformed <code>u</code>, body that does not frame, payload count that does not match the URI count</td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td>no such route</td>
+</tr>
+<tr>
+<td><code>405</code></td>
+<td>the path exists but not with that method; an <code>Allow</code> header lists the methods</td>
+</tr>
+<tr>
+<td><code>501</code></td>
+<td>the node does not serve this operation</td>
+</tr>
+<tr>
+<td><code>500</code></td>
+<td>anything the node threw while serving the call</td>
+</tr>
+</tbody></table></div>
+<p>A locator the executing node rejects (for example a wildcard without a read
+function, see 8.2) currently surfaces as <code>500</code>. See section 9.</p>
+<p>A client MUST NOT report a wire failure as a refusal. A <code>400</code> or <code>500</code> on
+<code>receive</code> means the call was not decided; it is not <code>accepted: false</code>.</p>
+<h2 id="http-8-what-the-binding-leaves-to-others"><a href="#http-8-what-the-binding-leaves-to-others">8. What the binding leaves to others</a></h2>
+<h3 id="http-8-1-cross-origin-requests">8.1 Cross-origin requests</h3>
+<p>CORS is not part of the binding. An operator who wants browsers to reach the
+node wraps the handler (<code>withCors</code> in this package; <code>--cors &#39;*&#39;</code> on <code>bnd node</code>).
+The wrapper answers <code>OPTIONS</code> with <code>204</code>. It has to allow the <code>POST</code> method and
+the <code>Content-Type</code> request header: <code>receive</code> sends <code>application/octet-stream</code>,
+which makes browsers send a preflight.</p>
+<h3 id="http-8-2-locators">8.2 Locators</h3>
+<p>The binding carries locators without reading them. Their grammar belongs to
+whatever node executes the read. The stores in <code>b3nd-save</code> share one, advertised
+in <code>status().fns</code>:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Locator</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>&lt;uri&gt;</code></td>
+<td>the stored payload, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>&lt;prefix&gt;?fn=ls</code></td>
+<td>direct children of the prefix</td>
+</tr>
+<tr>
+<td><code>&lt;prefix&gt;?fn=find</code></td>
+<td>everything under the prefix, any depth</td>
+</tr>
+<tr>
+<td><code>…&amp;format=uris</code></td>
+<td>a JSON array of URIs instead of full outputs</td>
+</tr>
+</tbody></table></div>
+<p>A listing answers in one slot under <code>flag = 0</code>. With <code>format=uris</code> the payload
+is a JSON array of full URIs:</p>
+<pre><code>read  mutable://open/notes?fn=ls&amp;format=uris
+→     [&quot;mutable://open/notes/1&quot;,&quot;mutable://open/notes/2&quot;]
+</code></pre>
+<ul>
+<li>A prefix with nothing under it answers <code>[]</code>, not <code>null</code>.</li>
+<li>On <code>ls</code>, a trailing slash on the prefix makes no difference.</li>
+<li>On <code>find</code>, end the prefix with <code>/</code>. The <code>b3nd-save</code> stores match <code>find</code> by
+string prefix, so <code>find</code> on <code>notes/alice</code> also returns <code>notes/alice2/…</code>
+(section 9, gap 9).</li>
+<li><code>ls</code> returns stored URIs exactly one segment below the prefix. It does not
+return the names of deeper segments: with <code>notes/1</code> and <code>notes/drafts/2</code>
+stored, <code>ls</code> on <code>notes</code> answers <code>notes/1</code> only. Use <code>find</code> to reach the rest.</li>
+<li>Order is not promised here. A caller that needs one sorts.</li>
+</ul>
+<p>On <code>read</code>, a locator containing a wildcard (<code>*</code>, <code>?</code> or <code>**</code>) MUST name its
+function with <code>fn=</code>. This does not apply to <code>observe</code> (section 6).</p>
+<p>The usual way to load everything under a prefix is two steps: list with
+<code>format=uris</code>, then read the URIs. Section 9, gap 3, is why.</p>
+<h3 id="http-8-3-identity-signatures-permissions">8.3 Identity, signatures, permissions</h3>
+<p>None are part of this binding. A node may require a header, a signed payload or
+a payment before it accepts an output; it expresses the refusal as an
+<code>accepted: false</code> result or an HTTP status. Protocols that define signing and
+access live above this layer (<code>b3nd-canon</code>).</p>
+<h3 id="http-8-4-the-body-codec">8.4 The body codec</h3>
+<p>The body shapes in sections 4 and 5 are those of the default codec,
+<code>httpOutputsFrame</code>, which <code>bnd node</code> and every <code>b3nd-free</code> image use. The
+package also ships <code>httpNdjson</code>. The codec is the operator&#39;s choice, and a
+client has to be told which one a node speaks.</p>
+<h2 id="http-9-known-gaps"><a href="#http-9-known-gaps">9. Known gaps</a></h2>
+<p>Observed against <code>b3nd-core</code> 0.26.1, <code>b3nd-move</code> 0.21.0 and <code>b3nd-save</code> 0.14.0
+on 2026-12-18. Each is checked by the conformance runner, which reports it as a
+gap, not a failure.</p>
+<ol>
+<li><strong>A released node does not say which codec or version it speaks.</strong> <code>status()</code>
+in <code>b3nd-move</code> 0.21.0 carries neither. From the next release <code>httpApi</code> adds
+<code>wire</code>, for example <code>{&quot;binding&quot;:&quot;b3nd-http/draft-0&quot;,&quot;codec&quot;:&quot;outputs-frame&quot;}</code>
+(section 3). The other transports do not yet.</li>
+<li><strong>A delete cannot be sent.</strong> In process, <code>receive([[uri, null]])</code> deletes by
+convention. The default codec&#39;s receive body carries bytes only, so <code>null</code>
+has no representation and a caller cannot remove what it wrote.</li>
+<li><strong>Full-format listings corrupt byte payloads.</strong> <code>?fn=ls</code> and <code>?fn=find</code>
+without <code>format=uris</code> return outputs nested inside one JSON slot, and each
+nested byte payload arrives as an index-keyed object (<code>{&quot;0&quot;:123,&quot;1&quot;:34,…}</code>).
+Use <code>format=uris</code> and read each URI.</li>
+<li><strong><code>fn=count</code> is advertised but answers nothing</strong> through the bytes mapper:
+the result is a miss in process and <code>null</code> on the wire.</li>
+<li><strong>A miss is <code>undefined</code> in process and <code>null</code> on the wire.</strong> Both mean
+absent; a caller comparing strictly sees a difference between the two
+surfaces.</li>
+<li><strong>Grammar errors surface as <code>500</code></strong> in the released packages, although the
+caller caused them. From the next releases a node marks such an error with
+<code>code: &quot;INVALID_URI&quot;</code> and the HTTP dispatcher answers <code>400</code>.</li>
+<li><strong>What <code>accepted: true</code> promises is undefined.</strong> The binding does not say
+whether it means stored or only accepted for storing, nor whether a batch is
+applied as a whole.</li>
+<li><strong>The reference client blurs the two error channels on <code>receive</code>.</strong> On a
+non-2xx answer <code>HttpClient</code> returns <code>accepted: false</code> for every output
+instead of throwing, so a wire failure reads as a refusal.</li>
+<li><strong><code>find</code> treats its prefix as a string, not a path.</strong> <code>find</code> on <code>notes/alice</code>
+returns <code>notes/alice2/1</code> as well as <code>notes/alice/1</code>. A caller that copies or
+exports &quot;everything under a prefix&quot; without a trailing slash takes its
+neighbour&#39;s outputs with it.</li>
+</ol>
+<h2 id="http-10-checking-a-node"><a href="#http-10-checking-a-node">10. Checking a node</a></h2>
+<pre><code>deno run --allow-net conformance/run.ts http://127.0.0.1:9942
+</code></pre>
+<p>See <code>conformance/README.md</code>.</p>
+</article>
+  </main>
+</div>
+<footer>
+  Sources: <code>b3nd-core/docs/protocol.md</code> and <code>b3nd-move/docs/http-binding.md</code>. This page is generated from them; if they differ, the markdown is right.
+</footer>
+<script>
+document.getElementById("mode").addEventListener("click",function(){
+  var r=document.documentElement,dark=r.dataset.mode?r.dataset.mode==="dark":!matchMedia("(prefers-color-scheme: light)").matches;
+  r.dataset.mode=dark?"light":"dark";try{localStorage.setItem("b3nd.mode",r.dataset.mode)}catch(e){}
+});
+</script>
+</body>
+</html>
