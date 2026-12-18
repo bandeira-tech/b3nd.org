@@ -651,7 +651,7 @@ async function runMove() {
       const after = removed === rows.length
         ? `The old copy on ${from.name} was then removed.`
         : removed === 0
-        ? `${from.name} does not take a delete yet, so its copy is still there.`
+        ? `The old node (${from.name}) does not take a delete yet, so its copy is still there.`
         : `${removed} of ${rows.length} were removed from ${from.name}; the rest are still there.`;
       summary = `${plural(rows.length, "output")} copied to ${to.name}, read back from there, and equal byte for byte. ` +
         `The app now runs on ${to.name}. ${after}`;
