@@ -743,7 +743,21 @@ document.addEventListener("visibilitychange", () => {
 
 // ── start ──
 
-const address = cleanAddress(prefs.get("b3nd-demo.address") ?? "") ?? DEFAULT_ADDRESS;
+// A deployment of this site may carry its own node at /api/v1 (see
+// functions/api/v1/). When it answers, a visitor needs no setup: the page
+// starts on it. An address the visitor chose before always wins.
+async function siteNode() {
+  try {
+    const res = await fetch("/api/v1/status", { signal: AbortSignal.timeout(2500) });
+    const body = await res.json();
+    return body?.status === "healthy" ? location.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+const address = cleanAddress(prefs.get("b3nd-demo.address") ?? "") ?? (await siteNode()) ?? DEFAULT_ADDRESS;
+if (address === location.origin) $("site-node").hidden = false;
 $("http-url").value = address;
 mount(nodes.local, localPin());
 mount(nodes.http, httpPin(address, { fetch: patientFetch }));
