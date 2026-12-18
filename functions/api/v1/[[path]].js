@@ -35,6 +35,10 @@ const MAX_PAYLOAD_BYTES = 16 * 1024;
 const MAX_BATCH = 64;
 const MAX_URI_BYTES = 480; // KV keys cap at 512 bytes
 const MAX_LISTED = 1000;
+const MAX_LOCATORS = 64; // per read: each one is a query
+// A receive body can hold MAX_BATCH payloads, their URIs (frame form) and
+// their length prefixes. Anything larger is refused before it is read.
+const MAX_BODY_BYTES = MAX_BATCH * (MAX_PAYLOAD_BYTES + MAX_URI_BYTES + 16);
 const TTL_SECONDS = 24 * 60 * 60;
 
 const OUTPUTS_FRAME_TYPE = "application/vnd.b3nd.outputs-frame";
@@ -73,6 +77,14 @@ export async function onRequest({ request, env, params }) {
     const u = new URL(request.url).searchParams.get("u");
     if (!u) throw new WireError(400, "Missing ?u= URL list");
     const strings = decodeUrlList(u);
+    const limit = op === "receive" ? MAX_BATCH : MAX_LOCATORS;
+    if (strings.length > limit) {
+      throw new WireError(400, `At most ${limit} per ${op} on this node`);
+    }
+    const declared = Number(request.headers.get("content-length") ?? 0);
+    if (declared > MAX_BODY_BYTES) {
+      throw new WireError(413, `Body exceeds ${MAX_BODY_BYTES} bytes`);
+    }
     const db = await ready(env.DEMO_DB);
     return op === "receive"
       ? await receive(db, strings, request)
@@ -101,6 +113,7 @@ function status(env) {
       limits: {
         payloadBytes: MAX_PAYLOAD_BYTES,
         batch: MAX_BATCH,
+        locatorsPerRead: MAX_LOCATORS,
         expiresAfterSeconds: TTL_SECONDS,
       },
     },
@@ -110,6 +123,9 @@ function status(env) {
 
 async function receive(db, uris, request) {
   const body = new Uint8Array(await request.arrayBuffer());
+  if (body.length > MAX_BODY_BYTES) {
+    throw new WireError(413, `Body exceeds ${MAX_BODY_BYTES} bytes`);
+  }
   // Two body forms. The bytes-list carries bytes only. The frame carries a
   // flag per slot, so a slot can be null: a delete.
   const framed = (request.headers.get("content-type") ?? "").toLowerCase()

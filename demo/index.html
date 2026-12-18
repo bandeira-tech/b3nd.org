@@ -417,7 +417,7 @@
           <li><pre class="cmd"><code><span>curl -O</span> <span id="assistant-rig-url">https://b3nd.org/demo/assistant.rig.ts</span></code></pre><button class="copy" type="button">copy</button></li>
           <li><pre class="cmd"><code id="mcp-config"></code></pre><button class="copy" type="button">copy</button></li>
         </ol>
-        <p class="fine">Then ask it to read <code id="mcp-ask" style="white-space:normal;overflow-wrap:anywhere"></code> and the notes it lists. It gets three tools: <code>b3nd_status</code>, <code>b3nd_read</code> and <code>b3nd_receive</code>. A note it writes under the same prefix shows up here.</p>
+        <p class="fine">Then ask it to read <code id="mcp-ask" style="white-space:normal;overflow-wrap:anywhere"></code> and the notes it lists. It gets three tools: <code>b3nd_status</code>, <code>b3nd_read</code> and <code>b3nd_receive</code>. A note it writes under the same prefix appears here the next time the list is read: at once on a node that serves <code>observe</code>, after a reload on one that does not.</p>
         <p class="fine">The rig it loads, <a href="/demo/assistant.rig.ts">assistant.rig.ts</a>, turns JSON into bytes on the way in and back on the way out, because assistants speak JSON and the node stores bytes.</p>
       </details>
 
