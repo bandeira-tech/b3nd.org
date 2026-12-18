@@ -741,6 +741,27 @@ document.addEventListener("visibilitychange", () => {
   hurry(nodes.http);
 });
 
+// ── an assistant on the same node ──
+//
+// The same outputs, reached through MCP: `bnd node --mcp` over a rig that
+// is a client of the HTTP node. The config below is filled with the
+// address in the field and this page's own prefix.
+function renderAssistant() {
+  const config = {
+    mcpServers: {
+      "b3nd-notes": {
+        command: "bnd",
+        args: ["node", "--rig", `${location.origin}/demo/assistant.rig.ts`, "--mcp"],
+        env: { B3ND_NODE: $("http-url").value.trim() },
+      },
+    },
+  };
+  $("mcp-config").textContent = JSON.stringify(config, null, 2);
+  $("mcp-ask").textContent = `${SPACE}notes/?fn=ls&format=uris`;
+}
+$("address").addEventListener("submit", () => setTimeout(renderAssistant));
+$("http-url").addEventListener("change", () => setTimeout(renderAssistant));
+
 // ── start ──
 
 // A deployment of this site may carry its own node at /api/v1 (see
@@ -764,3 +785,4 @@ mount(nodes.http, httpPin(address, { fetch: patientFetch }));
 attach(selected);
 hurry(nodes.local);
 hurry(nodes.http);
+renderAssistant();
