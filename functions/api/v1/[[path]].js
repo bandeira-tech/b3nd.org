@@ -11,8 +11,10 @@
  *   POST /api/v1/read?u=<url-list>      response: outputs-frame
  *   POST /api/v1/observe                501 — this node does not observe
  *
- * Storage is one KV namespace bound as DEMO_NODE: key = the URI, value =
- * one marker byte followed by the payload (KV refuses empty values).
+ * Storage is one D1 (SQLite) table bound as DEMO_DB: uri, payload, expires.
+ * It started on a key-value store and moved: that store's listings lag
+ * its writes by up to a minute, so a note could be written, read back,
+ * and still be missing from the listing a move depends on.
  *
  * It is a demo node and it says so in status():
  *   - it only accepts URIs under the prefixes in ACCEPTS;
@@ -32,7 +34,6 @@ const MAX_BATCH = 64;
 const MAX_URI_BYTES = 480; // KV keys cap at 512 bytes
 const MAX_LISTED = 1000;
 const TTL_SECONDS = 24 * 60 * 60;
-const STORED = 1; // marker byte in front of every stored payload
 
 const te = new TextEncoder();
 const td = new TextDecoder("utf-8", { fatal: true });
@@ -64,13 +65,14 @@ export async function onRequest({ request, env, params }) {
     }
     if (op === "status") return status(env);
     if (op === "observe") throw new WireError(501, "This node does not serve observe");
-    if (!env.DEMO_NODE) throw new WireError(503, "This deployment has no store bound");
+    if (!env.DEMO_DB) throw new WireError(503, "This deployment has no store bound");
     const u = new URL(request.url).searchParams.get("u");
     if (!u) throw new WireError(400, "Missing ?u= URL list");
     const strings = decodeUrlList(u);
+    const db = await ready(env.DEMO_DB);
     return op === "receive"
-      ? await receive(env.DEMO_NODE, strings, request)
-      : await read(env.DEMO_NODE, strings);
+      ? await receive(db, strings, request)
+      : await read(db, strings);
   } catch (e) {
     if (e instanceof WireError) return text(e.message, e.status);
     return text(e instanceof Error ? e.message : String(e), 500);
@@ -80,12 +82,12 @@ export async function onRequest({ request, env, params }) {
 // ── the four operations ─────────────────────────────────────────────
 
 function status(env) {
-  const ok = Boolean(env.DEMO_NODE);
+  const ok = Boolean(env.DEMO_DB);
   const patterns = ACCEPTS.map((p) => `${p}**`);
   const body = {
     status: ok ? "healthy" : "unhealthy",
     ...(ok ? {} : { message: "This deployment has no store bound" }),
-    schema: ["kv:bytes"],
+    schema: ["sqlite:bytes"],
     fns: ["read", "ls", "find", "count"],
     resources: { read: patterns, receive: patterns },
     // Proposed in protocol draft 0, section 8.1: a node names what it speaks.
@@ -102,7 +104,7 @@ function status(env) {
   return json(body, ok ? 200 : 503);
 }
 
-async function receive(kv, uris, request) {
+async function receive(db, uris, request) {
   const payloads = decodeBytesList(new Uint8Array(await request.arrayBuffer()), 4);
   if (payloads.length !== uris.length) {
     throw new WireError(
@@ -113,15 +115,29 @@ async function receive(kv, uris, request) {
   if (uris.length > MAX_BATCH) {
     throw new WireError(400, `Batch exceeds ${MAX_BATCH} outputs`);
   }
-  const results = await Promise.all(uris.map(async (uri, i) => {
+  const now = Math.floor(Date.now() / 1000);
+  const results = uris.map((uri, i) => {
     const refusal = refuse(uri, payloads[i]);
-    if (refusal) return { accepted: false, error: refusal };
-    const value = new Uint8Array(payloads[i].length + 1);
-    value[0] = STORED;
-    value.set(payloads[i], 1);
-    await kv.put(uri, value, { expirationTtl: TTL_SECONDS });
-    return { accepted: true };
-  }));
+    return refusal ? { accepted: false, error: refusal } : { accepted: true };
+  });
+  const put = db.prepare(
+    "INSERT INTO outputs (uri, payload, expires) VALUES (?1, ?2, ?3) " +
+      "ON CONFLICT(uri) DO UPDATE SET payload = excluded.payload, expires = excluded.expires",
+  );
+  const writes = uris.flatMap((uri, i) =>
+    results[i].accepted
+      // A copy: the slot is a view into the request body.
+      ? [put.bind(uri, payloads[i].slice().buffer, now + TTL_SECONDS)]
+      : []
+  );
+  if (writes.length > 0) {
+    // One transaction: the accepted outputs of a batch are stored together
+    // or not at all, and `accepted: true` here means stored.
+    await db.batch([
+      db.prepare("DELETE FROM outputs WHERE expires <= ?1").bind(now),
+      ...writes,
+    ]);
+  }
   return json(results, 200);
 }
 
@@ -139,7 +155,8 @@ function refuse(uri, payload) {
   return null;
 }
 
-async function read(kv, locators) {
+async function read(db, locators) {
+  const now = Math.floor(Date.now() / 1000);
   const slots = await Promise.all(locators.map(async (locator) => {
     const q = locator.indexOf("?");
     const uri = q < 0 ? locator : locator.slice(0, q);
@@ -154,13 +171,16 @@ async function read(kv, locators) {
       );
     }
     if (!fn || fn === "read") {
-      const stored = await kv.get(uri, { type: "arrayBuffer" });
-      return [locator, stored === null ? null : new Uint8Array(stored).subarray(1)];
+      const row = await db
+        .prepare("SELECT payload FROM outputs WHERE uri = ?1 AND expires > ?2")
+        .bind(uri, now)
+        .first();
+      return [locator, row ? bytesOf(row.payload) : null];
     }
     if (fn !== "ls" && fn !== "find" && fn !== "count") {
       throw new WireError(400, `Unknown read function: ${fn}`);
     }
-    const uris = await list(kv, uri.replace(/\/+$/, "") + "/", fn === "ls");
+    const uris = await list(db, uri.replace(/\/+$/, "") + "/", fn === "ls", now);
     if (fn === "count") return [locator, uris.length];
     if (params.get("format") !== "uris") {
       throw new WireError(400, "This node lists with format=uris only");
@@ -173,19 +193,42 @@ async function read(kv, locators) {
   });
 }
 
-async function list(kv, prefix, directOnly) {
-  const uris = [];
-  let cursor;
-  do {
-    const page = await kv.list({ prefix, cursor });
-    for (const { name } of page.keys) {
-      if (directOnly && name.slice(prefix.length).includes("/")) continue;
-      uris.push(name);
-      if (uris.length >= MAX_LISTED) return uris;
-    }
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor);
-  return uris;
+async function list(db, prefix, directOnly, now) {
+  // Everything that starts with the prefix: a byte range, since the prefix
+  // ends in "/" and "0" is the next byte after it.
+  const end = prefix.slice(0, -1) + "0";
+  const { results } = await db
+    .prepare(
+      "SELECT uri FROM outputs WHERE uri >= ?1 AND uri < ?2 AND expires > ?3 " +
+        "ORDER BY uri LIMIT ?4",
+    )
+    .bind(prefix, end, now, MAX_LISTED)
+    .all();
+  const uris = results.map((row) => row.uri);
+  return directOnly
+    ? uris.filter((uri) => !uri.slice(prefix.length).includes("/"))
+    : uris;
+}
+
+/** D1 hands a BLOB back as an ArrayBuffer or as an array of numbers. */
+function bytesOf(blob) {
+  return blob instanceof ArrayBuffer ? new Uint8Array(blob) : Uint8Array.from(blob);
+}
+
+let schema;
+/** Create the table once per isolate. Cheap, and it makes a fresh database work. */
+function ready(db) {
+  schema ??= db
+    .prepare(
+      "CREATE TABLE IF NOT EXISTS outputs " +
+        "(uri TEXT PRIMARY KEY, payload BLOB NOT NULL, expires INTEGER NOT NULL)",
+    )
+    .run()
+    .catch((e) => {
+      schema = undefined;
+      throw e;
+    });
+  return schema.then(() => db);
 }
 
 // ── framing, as the binding document defines it ─────────────────────
