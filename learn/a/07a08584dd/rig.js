@@ -5,7 +5,8 @@
 // they go to. It starts connected to the node in this page. It can be
 // connected to a node b3nd.org runs, or to any address the visitor gives.
 // A bar down the right side when there is room; a dock at the bottom when
-// there is not.
+// there is not. The dock is one line until the first call of a visit goes
+// through it; then it rises once, to show itself and the call.
 //
 //   const rig = mountRig(element, manifest)
 //   await rig.ready       the first connection is made
@@ -28,6 +29,7 @@ import { localPin } from "./lib/local-pin.js";
 
 const LAST = "b3nd-learn.rig"; // what the rig was last connected to
 const OWN = "b3nd-learn.own"; // the address the visitor gave
+const RAISED = "b3nd-learn.rig.raised"; // the dock has shown itself this visit
 
 const recall = (key) => {
   try {
@@ -95,6 +97,7 @@ export function mountRig(root, manifest) {
       list.append(li);
       count.textContent = plural(++calls, "call");
       inFlight++;
+      raiseOnce();
     } else inFlight--;
     const li = rows.get(call);
     li.dataset.ok = String(call.ok);
@@ -251,12 +254,34 @@ export function mountRig(root, manifest) {
     el("span", { class: "rig-bar-open", text: "open" }),
   );
   const close = el("button", { class: "chip rig-close", type: "button", text: "close" });
-  const open = (yes) => {
+  const open = (yes, { focus = true } = {}) => {
     root.dataset.open = String(yes);
     bar.setAttribute("aria-expanded", String(yes));
-    (yes ? close : bar).focus();
+    if (focus) (yes ? close : bar).focus();
     if (yes) settle();
   };
+  // The first call of a visit raises the dock, so the visitor sees where it
+  // went. After that it stays as they leave it. Focus stays where it was.
+  const docked = matchMedia("(max-width:899px)");
+  let raised = (() => {
+    try {
+      return sessionStorage.getItem(RAISED) === "1";
+    } catch {
+      return false;
+    }
+  })();
+  function raiseOnce() {
+    if (raised || !docked.matches) return;
+    raised = true;
+    try {
+      sessionStorage.setItem(RAISED, "1");
+    } catch { /* storage blocked: it rises once per page instead */ }
+    if (root.dataset.open !== "true") open(true, { focus: false });
+  }
+  // The page keeps as much room under itself as the dock covers.
+  if (globalThis.ResizeObserver) {
+    new ResizeObserver(() => document.documentElement.style.setProperty("--rig-height", `${root.offsetHeight}px`)).observe(root);
+  }
   bar.addEventListener("click", () => open(true));
   close.addEventListener("click", () => open(false));
   root.addEventListener("keydown", (event) => {
