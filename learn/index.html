@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050807" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFCF8" media="(prefers-color-scheme: light)">
+<title>Learn b3nd: the ladder of digital capabilities</title>
+<meta name="description" content="Eleven things people learn to do with their data, from writing a moment down to being paid for what they made. Each is a short document you can run against a real b3nd node.">
+<link rel="canonical" href="https://b3nd.org/learn/">
+<link rel="alternate" type="text/markdown" href="/learn/learn.md" title="This page for agents">
+<link rel="alternate" type="application/json" href="/learn/manifest.json" title="Manifest of nodes and rungs">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23050807'/%3E%3Ctext x='32' y='48' font-family='American Typewriter,serif' font-size='52' text-anchor='middle' fill='%2339FF88'%3E3%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/brand/b3nd.css">
+<script defer src="/brand/b3nd.js"></script>
+<script>
+  (() => {
+    try {
+      const stored = localStorage.getItem("b3nd-theme");
+      if (stored === "light" || stored === "dark") document.documentElement.dataset.theme = stored;
+    } catch { /* storage blocked: follow the system setting */ }
+  })();
+</script>
+<link rel="stylesheet" href="/learn/learn.css">
+</head>
+<body>
+<!--
+  DIRECTION. /learn extends the site's own world (its tokens, Inter 300
+  display, mono for anything typed) and adds one structure: a grid.
+  FIRST VIEWPORT. The ladder standing up: eleven rungs down the side with
+  the first at the bottom, nodes across, every cell an address you can open
+  or a reason it cannot run there.
+  PATH. Pick a cell, run its steps against that node, move sideways to the
+  same rung on another node or up to the next rung.
+  SIGNATURE. Cells are computed from each node's live status(), so the grid
+  changes when a node does.
+  RISK. Bottom-up order is unusual; narrow screens read top-down instead.
+-->
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="/" aria-label="b3nd home"><b-3>b3nd</b-3></a>
+    <nav class="crumbs" aria-label="Where you are"><span class="here">learn</span></nav>
+    <button class="chip" id="theme" type="button">theme</button>
+  </div>
+</header>
+
+<main class="page">
+  <div class="intro">
+    <h1>Every digital capability is a few calls to a node.</h1>
+    <div>
+      <p class="lede">People take up digital capabilities in roughly this order. Each rung is a short document you can run. The grid shows which node can run which, <strong>decided from what each node says about itself</strong>.</p>
+      <p class="fine" id="climb-note">Reading the nodes.</p>
+    </div>
+  </div>
+
+  <div class="ladder" id="ladder" role="table" aria-label="The ladder: each rung, and the nodes it can run on"></div>
+
+  <h2 id="nodes">The nodes</h2>
+  <p class="fine after-h2">A node is anything that answers four functions: <code>receive</code>, <code>read</code>, <code>observe</code> and <code>status</code>. These are the ones this page talks to. Each says what it runs on, what it will and will not do, and where its source is. The ones on Cloudflare can be yours in one click; put your own address in below and the ladder runs against it.</p>
+  <div id="profiles"></div>
+
+  <form class="own" id="own" style="margin-top:28px;display:flex;gap:10px;flex-wrap:wrap;align-items:end;max-width:720px">
+    <label style="display:grid;gap:6px;flex:1 1 320px"><span class="fine" style="font:12px/1 var(--mono);color:var(--ink-mute)">Address of a node you run, to use in place of one above</span>
+      <input id="own-address" type="text" inputmode="url" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="https://b3nd-node-d1.your-name.workers.dev"></label>
+    <label style="display:grid;gap:6px"><span class="sr">Which node it replaces</span>
+      <select id="own-node" class="chip" style="height:44px"></select></label>
+    <button class="btn quiet" type="submit">Use it</button>
+  </form>
+
+  <h2 id="agents">For agents</h2>
+  <p class="fine after-h2">Everything on this page exists in a form a program can read. An assistant asked to build one of these capabilities can read the two files below, then talk to a node with the small client.</p>
+  <div class="agents">
+    <ul>
+      <li><a href="/learn/learn.md">/learn/learn.md</a><span>The whole ladder as text: what each rung is, the addresses it uses and the calls it makes.</span></li>
+      <li><a href="/learn/manifest.json">/learn/manifest.json</a><span>The nodes, their addresses and sources, and what each rung needs from a node.</span></li>
+      <li><a href="/learn/lib/pin.js">/learn/lib/pin.js</a><span>A client in one file with no dependencies. Runs in a browser, in Deno and in Node.</span></li>
+      <li><a href="/learn/rungs.js">/learn/rungs.js</a><span>The steps this site runs, as code.</span></li>
+    </ul>
+    <pre class="code" id="recipe" aria-label="A first program"></pre>
+  </div>
+
+  <footer class="foot">
+    <a href="/">b3nd.org</a>
+    <span>Open nodes forget what they are given after a day. Do not put anything private in them.</span>
+  </footer>
+</main>
+
+<script type="module" src="/learn/index.js"></script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "updated": "2026-12-18",
+  "about": "What b3nd.org/learn is made of: the nodes, the rungs of the ladder, and how the address of each lesson is formed. People read the pages; agents can read this file and learn.md, then call the nodes directly.",
+  "naming": {
+    "pattern": "<interface>-<backend>-<env>",
+    "host": "<interface>-<backend>-<env>.b3nd.org",
+    "path": "/learn/run/?at=<interface>-<backend>-<env>",
+    "interface": "A rung of the ladder (a lesson you can run), or a transport such as http for the node itself.",
+    "backend": "The id of a node below.",
+    "env": "play: open nodes anyone can write to, bounded and forgetful.",
+    "hosts": "Cells listed under `hosts` answer at their own hostname. The others are paths on the site."
+  },
+  "env": "play",
+  "space": {
+    "about": "Everything a visitor writes sits under one space: a random id only they hold. Whoever has the id can read and change what is in it; there are no accounts.",
+    "uri": "<scheme>://open/b3nd-learn/<space>/<path>"
+  },
+  "nodes": [
+    {
+      "id": "browser",
+      "interface": "in-process",
+      "name": "This browser",
+      "runtime": "your browser tab",
+      "store": "localStorage",
+      "implementation": "one file, no b3nd package",
+      "source": "/learn/lib/local-pin.js",
+      "addresses": [],
+      "about": "A node that lives in the page you are reading. Nothing leaves your device. It exists to show that an interface cannot tell a node in the tab from one across the network.",
+      "limits": "What your browser allows a site to store, usually about 5 MB.",
+      "deploy": null,
+      "conformance": null,
+      "the": "this browser"
+    },
+    {
+      "id": "d1",
+      "interface": "http",
+      "name": "D1 node",
+      "runtime": "Cloudflare Workers",
+      "store": "Cloudflare D1 (SQLite)",
+      "implementation": "written from the protocol document; one file; no b3nd package",
+      "source": "https://github.com/bandeira-tech/b3nd-free/tree/chore/bump-to-current-releases/src/cloudflare-d1",
+      "addresses": [
+        "https://http-d1-play.b3nd.org"
+      ],
+      "about": "A node written from the protocol text alone. Besides storing, it enforces behaviours by scheme: write-once, an agreed way to take an output back, and play-money payment.",
+      "limits": "16 KiB per output, 64 outputs per request, 5,000 outputs in all, 240 requests a minute from one address, forgotten after a day.",
+      "deploy": "https://deploy.workers.cloudflare.com/?url=https://github.com/bandeira-tech/b3nd-free/tree/chore/bump-to-current-releases/src/cloudflare-d1",
+      "conformance": "2026-12-18, black-box runner from b3nd-move against this address: required checks 11 of 11 (observe is not served and was skipped), listing checks 4 of 4.",
+      "the": "the D1 node",
+      "host": "http-d1-play.b3nd.org"
+    },
+    {
+      "id": "do",
+      "interface": "http",
+      "name": "Durable Object node",
+      "runtime": "Cloudflare Workers",
+      "store": "Durable Object SQLite",
+      "implementation": "the b3nd reference stack: b3nd-core, b3nd-move, b3nd-save",
+      "source": "https://github.com/bandeira-tech/b3nd-free/tree/chore/bump-to-current-releases/src/cloudflare",
+      "addresses": [],
+      "about": "The reference packages as released, in one Durable Object. A plain store: it keeps what it is given and serves observe. It enforces no behaviour beyond that.",
+      "limits": "Set by its operator. This one runs in open mode with caps and expiry.",
+      "deploy": "https://deploy.workers.cloudflare.com/?url=https://github.com/bandeira-tech/b3nd-free/tree/chore/bump-to-current-releases/src/cloudflare",
+      "conformance": null,
+      "the": "the Durable Object node"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "capture",
+      "title": "Capture",
+      "line": "Write down something that happened.",
+      "needs": {
+        "schemes": [
+          "mutable"
+        ],
+        "fns": [
+          "ls"
+        ]
+      }
+    },
+    {
+      "id": "create",
+      "title": "Create",
+      "line": "Make a piece of content and keep it as it is.",
+      "needs": {
+        "schemes": [
+          "mutable"
+        ]
+      }
+    },
+    {
+      "id": "track",
+      "title": "Track",
+      "line": "Record events over time; read them back by day.",
+      "needs": {
+        "schemes": [
+          "mutable"
+        ],
+        "fns": [
+          "ls",
+          "find"
+        ]
+      }
+    },
+    {
+      "id": "keep",
+      "title": "Keep",
+      "line": "Keep knowledge, and what points at what.",
+      "needs": {
+        "schemes": [
+          "mutable"
+        ],
+        "fns": [
+          "ls"
+        ]
+      }
+    },
+    {
+      "id": "curate",
+      "title": "Curate",
+      "line": "Choose, order and name what matters.",
+      "needs": {
+        "schemes": [
+          "mutable"
+        ],
+        "fns": [
+          "find"
+        ]
+      }
+    },
+    {
+      "id": "maintain",
+      "title": "Maintain",
+      "line": "Change it, take it back, know when it expires.",
+      "needs": {
+        "schemes": [
+          "mutable"
+        ]
+      }
+    },
+    {
+      "id": "secure",
+      "title": "Secure",
+      "line": "Sign what you write so readers know it is yours.",
+      "needs": {
+        "schemes": [
+          "mutable"
+        ]
+      }
+    },
+    {
+      "id": "backup",
+      "title": "Back up",
+      "line": "Keep a second copy elsewhere and prove it matches.",
+      "needs": {
+        "schemes": [
+          "mutable"
+        ],
+        "fns": [
+          "find"
+        ]
+      }
+    },
+    {
+      "id": "access",
+      "title": "Access",
+      "line": "Reach it from another device or an assistant.",
+      "needs": {
+        "schemes": [
+          "mutable"
+        ],
+        "fns": [
+          "find"
+        ],
+        "network": true
+      }
+    },
+    {
+      "id": "share",
+      "title": "Share",
+      "line": "Give someone a part without giving them all.",
+      "needs": {
+        "schemes": [
+          "mutable"
+        ],
+        "fns": [
+          "find"
+        ],
+        "network": true
+      }
+    },
+    {
+      "id": "monetize",
+      "title": "Monetize",
+      "line": "Let a node ask to be paid before it accepts.",
+      "needs": {
+        "schemes": [
+          "priced",
+          "receipt"
+        ]
+      }
+    }
+  ],
+  "site": "https://b3nd.org",
+  "hosts": []
+}
