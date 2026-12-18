@@ -751,13 +751,16 @@ function renderAssistant() {
     mcpServers: {
       "b3nd-notes": {
         command: "bnd",
-        args: ["node", "--rig", `${location.origin}/demo/assistant.rig.ts`, "--mcp"],
+        args: ["node", "--rig", "/path/to/assistant.rig.ts", "--mcp"],
         env: { B3ND_NODE: $("http-url").value.trim() },
       },
     },
   };
   $("mcp-config").textContent = JSON.stringify(config, null, 2);
   $("mcp-ask").textContent = `${SPACE}notes/?fn=ls&format=uris`;
+  // The two rigs are fetched from wherever this page is served.
+  $("rig-url").textContent = `${location.origin}/demo/node.rig.ts`;
+  $("assistant-rig-url").textContent = `${location.origin}/demo/assistant.rig.ts`;
 }
 $("address").addEventListener("submit", () => setTimeout(renderAssistant));
 $("http-url").addEventListener("change", () => setTimeout(renderAssistant));

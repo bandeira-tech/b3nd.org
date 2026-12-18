@@ -393,9 +393,10 @@
         <summary>Start a node on your machine</summary>
         <ol class="cmds">
           <li><pre class="cmd"><code><span>deno install</span> <span>--global</span> <span>-A</span> <span>-n bnd</span> <span>jsr:@bandeira-tech/b3nd-cli</span></code></pre><button class="copy" type="button">copy</button></li>
-          <li><pre class="cmd"><code><span>bnd node</span> <span>--rig https://b3nd.org/demo/node.rig.ts</span> <span>--http=127.0.0.1:9942</span> <span>--cors '*'</span></code></pre><button class="copy" type="button">copy</button></li>
+          <li><pre class="cmd"><code><span>curl -O</span> <span id="rig-url">https://b3nd.org/demo/node.rig.ts</span></code></pre><button class="copy" type="button">copy</button></li>
+          <li><pre class="cmd"><code><span>bnd node</span> <span>--rig ./node.rig.ts</span> <span>--http=127.0.0.1:9942</span> <span>--cors '*'</span></code></pre><button class="copy" type="button">copy</button></li>
         </ol>
-        <p class="fine">Both commands need <a href="https://deno.com/">Deno</a>. This rig keeps outputs in memory, so they last until the node stops. With <code>--cors '*'</code>, any page open in this browser can reach the node while it runs. Your browser may ask before it lets this page reach a node on your own machine.</p>
+        <p class="fine">The first and last commands need <a href="https://deno.com/">Deno</a>. The rig is fetched to a file first because <code>bnd</code> cannot load one from a web address. This rig keeps outputs in memory, so they last until the node stops. With <code>--cors '*'</code>, any page open in this browser can reach the node while it runs. Your browser may ask before it lets this page reach a node on your own machine.</p>
       </details>
 
       <section class="move" aria-labelledby="move-h">
@@ -411,8 +412,9 @@
 
       <details class="start" id="assistant">
         <summary>Then let an assistant read them</summary>
-        <p class="fine">Once your notes are on a node over HTTP, an assistant can reach the same outputs through MCP. Add this server to its configuration. It runs <code>bnd</code> on your machine as a client of the node above; nothing else is installed on the node.</p>
+        <p class="fine">Once your notes are on a node over HTTP, an assistant can reach the same outputs through MCP. Fetch one small rig, then add this server to the assistant's configuration, with the path changed to where you saved the file. It runs <code>bnd</code> on your machine as a client of the node above; nothing is installed on the node.</p>
         <ol class="cmds">
+          <li><pre class="cmd"><code><span>curl -O</span> <span id="assistant-rig-url">https://b3nd.org/demo/assistant.rig.ts</span></code></pre><button class="copy" type="button">copy</button></li>
           <li><pre class="cmd"><code id="mcp-config"></code></pre><button class="copy" type="button">copy</button></li>
         </ol>
         <p class="fine">Then ask it to read <code id="mcp-ask" style="white-space:normal;overflow-wrap:anywhere"></code> and the notes it lists. It gets three tools: <code>b3nd_status</code>, <code>b3nd_read</code> and <code>b3nd_receive</code>. A note it writes under the same prefix shows up here.</p>

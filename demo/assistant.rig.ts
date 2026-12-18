@@ -2,7 +2,7 @@
 /**
  * A node as an assistant sees it.
  *
- *   bnd node --rig https://b3nd.org/demo/assistant.rig.ts --mcp
+ *   bnd node --rig ./assistant.rig.ts --mcp
  *
  * `bnd node --mcp` turns a rig into an MCP server with three tools:
  * b3nd_status, b3nd_read and b3nd_receive. This rig is not a store. It is
