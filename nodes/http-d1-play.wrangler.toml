@@ -1,0 +1,33 @@
+# http-d1-play.b3nd.org: the D1 node of b3nd.org/learn.
+#
+# The code is the one-click image in the b3nd-free repository,
+# src/cloudflare-d1/. This file is only how b3nd.org deploys its own copy.
+# To deploy: copy it next to that image's src/ as wrangler.play.toml and run
+#   wrangler deploy --config wrangler.play.toml
+
+name = "b3nd-play-d1"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+routes = [{ pattern = "http-d1-play.b3nd.org", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "b3nd-play-d1"
+database_id = "f38c4bc5-6d8d-464a-bc9b-5af25c7f0791"
+
+# One count per client address across receive and read.
+[[ratelimits]]
+name = "RATE"
+namespace_id = "2001"
+
+  [ratelimits.simple]
+  limit = 240
+  period = 60
+
+[vars]
+B3ND_NODE_NAME = "http-d1-play"
+B3ND_ROOTS = "open/learn/,open/b3nd-conformance/"
+B3ND_TTL_SECONDS = "86400"
+B3ND_MAX_ROWS = "5000"
+B3ND_MAX_PAYLOAD_BYTES = "16384"

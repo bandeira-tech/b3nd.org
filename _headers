@@ -19,3 +19,7 @@
 
 /
   Cache-Control: no-cache, must-revalidate
+
+# /learn is filled in passes; its pages, scripts and manifest change often
+/learn/*
+  Cache-Control: no-cache, must-revalidate
