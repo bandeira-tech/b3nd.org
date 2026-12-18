@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050807" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFCF8" media="(prefers-color-scheme: light)">
+<title>One app, two nodes: a b3nd demo</title>
+<meta name="description" content="A notes app with no backend of its own, running unchanged on two different b3nd nodes. One button moves your notes from one node to the other.">
+<link rel="canonical" href="https://b3nd.org/demo/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23050807'/%3E%3Ctext x='32' y='48' font-family='American Typewriter,serif' font-size='52' text-anchor='middle' fill='%2339FF88'%3E3%3C/text%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="/brand/b3nd.css">
+<script defer src="/brand/b3nd.js"></script>
+
+<script>
+  /* Theme before paint. Same contract as the main page:
+   * localStorage "b3nd-theme" + html[data-theme]. */
+  (() => {
+    try {
+      const stored = localStorage.getItem("b3nd-theme");
+      if (stored === "light" || stored === "dark") document.documentElement.dataset.theme = stored;
+    } catch { /* storage blocked: follow the system setting */ }
+  })();
+</script>
+
+<style>
+  /* ===== TOKENS (the site's shell tokens, the handful this page needs) ===== */
+  :root{
+    --b3nd-prose:"Inter",system-ui,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,monospace;
+
+    --black:#050807;
+    --white:#FFFCF8;
+    --green:#39FF88;
+    --pink-deep:#B30880;
+    --red:#FF4747;
+    --violet:#7C5CFF;
+
+    color-scheme:dark;
+    --bg:var(--black);
+    --ink:var(--white);
+    --accent:var(--green);
+    --signal:var(--red);
+    --bridge:var(--violet);
+
+    --panel:       color-mix(in srgb, var(--bg) 92%, var(--ink) 8%);
+    --rule:        color-mix(in srgb, var(--bg) 86%, var(--ink) 14%);
+    --rule-2:      color-mix(in srgb, var(--bg) 78%, var(--ink) 22%);
+    --ink-dim:     color-mix(in srgb, var(--ink) 62%, var(--bg) 38%);
+    --ink-mute:    color-mix(in srgb, var(--ink) 47%, var(--bg) 53%);
+    --accent-soft: color-mix(in srgb, var(--accent), transparent 88%);
+    --accent-line: color-mix(in srgb, var(--accent), transparent 45%);
+    --bridge-ink:  color-mix(in srgb, var(--bridge) 70%, var(--ink) 30%);
+  }
+  :root[data-theme="light"]{
+    color-scheme:light;
+    --bg:var(--white);
+    --ink:var(--black);
+    --accent:color-mix(in srgb, var(--pink-deep), var(--black) 12%);
+    --signal:color-mix(in srgb, var(--red), var(--black) 22%);
+    --bridge:color-mix(in srgb, var(--violet), var(--black) 15%);
+    --ink-dim: color-mix(in srgb, var(--ink) 68%, var(--bg) 32%);
+    --ink-mute:color-mix(in srgb, var(--ink) 56%, var(--bg) 44%);
+    --rule-2:  color-mix(in srgb, var(--bg) 56%, var(--ink) 44%);
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      color-scheme:light;
+      --bg:var(--white);
+      --ink:var(--black);
+      --accent:color-mix(in srgb, var(--pink-deep), var(--black) 12%);
+      --signal:color-mix(in srgb, var(--red), var(--black) 22%);
+      --bridge:color-mix(in srgb, var(--violet), var(--black) 15%);
+      --ink-dim: color-mix(in srgb, var(--ink) 68%, var(--bg) 32%);
+      --ink-mute:color-mix(in srgb, var(--ink) 56%, var(--bg) 44%);
+      --rule-2:  color-mix(in srgb, var(--bg) 56%, var(--ink) 44%);
+    }
+  }
+
+  /* ===== BASE ===== */
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  /* URIs are shown as typed: no "://" ligature anywhere, whatever a later
+     font shorthand resets. */
+  *{font-variant-ligatures:none !important}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:400 16px/1.55 var(--b3nd-prose);
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  }
+  h1,h2,p,ul,ol,dl,dd,pre{margin:0;padding:0}
+  ul,ol{list-style:none}
+  em,i,cite,dfn,var,address{font-style:normal}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline;text-underline-offset:3px}
+  code,pre{font-family:var(--mono);font-size:.9em}
+  button,input,textarea{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  b-3{white-space:nowrap;display:inline-block}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+  h1{
+    font-weight:300;font-size:clamp(32px,5.4vw,58px);line-height:1.05;letter-spacing:-.022em;
+    max-width:17ch;text-wrap:balance;
+  }
+  h2{font-size:18px;font-weight:500;line-height:1.25;letter-spacing:-.005em}
+
+  /* ===== CONTROLS ===== */
+  .btn{
+    appearance:none;border:1px solid transparent;
+    font:500 15px/1 var(--b3nd-prose);
+    min-height:44px;padding:0 18px;border-radius:10px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;
+  }
+  .btn.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+  .btn.quiet{background:transparent;color:var(--ink);border-color:var(--rule-2)}
+  .btn.small{min-height:36px;padding:0 14px;font-size:14px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:active:not(:disabled){transform:translateY(1px)}
+  .chip{
+    appearance:none;height:32px;padding:0 12px;background:none;cursor:pointer;
+    border:1px solid var(--rule-2);border-radius:6px;color:var(--ink-dim);
+    font:12px/1 var(--mono);
+  }
+  .chip:hover{color:var(--ink);border-color:var(--ink-dim)}
+  input[type="text"],input[type="url"],textarea{
+    width:100%;min-height:44px;padding:0 14px;
+    background:var(--bg);border:1px solid var(--rule-2);border-radius:10px;
+  }
+  textarea{padding:10px 14px;line-height:1.5;resize:vertical}
+  ::placeholder{color:var(--ink-mute);opacity:1}
+
+  /* ===== TOP BAR ===== */
+  .top{border-bottom:1px solid var(--rule)}
+  .top-in{
+    max-width:1240px;margin:0 auto;height:56px;padding:0 20px;
+    display:flex;align-items:center;gap:12px;
+  }
+  .brand{color:var(--ink);font-size:17px;font-weight:500;padding:6px 2px}
+  .brand:hover{text-decoration:none}
+  .crumb{font:12px/1 var(--mono);color:var(--ink-mute);letter-spacing:.06em}
+  .spacer{flex:1}
+
+  /* ===== PAGE ===== */
+  .page{max-width:1240px;margin:0 auto;padding:0 20px 72px}
+  .intro{display:grid;gap:18px;padding:clamp(36px,7vw,80px) 0 clamp(28px,4vw,44px)}
+  .lede{font-size:17px;color:var(--ink-dim);max-width:62ch}
+  .lede code{color:var(--ink)}
+  .where{font:13px/1.5 var(--mono);color:var(--ink-mute);overflow-wrap:anywhere}
+  .where code{font-size:1em;color:var(--ink-dim)}
+
+  .stage{display:grid;gap:40px;align-items:start}
+  .flow{display:flex;flex-direction:column;gap:28px;min-width:0}
+  @media (min-width:1040px){
+    .stage{grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr);column-gap:44px}
+  }
+
+  /* ===== THE APP: the one soft surface on the page ===== */
+  .notes{
+    display:grid;gap:14px;padding:20px;
+    background:var(--panel);border:1px solid var(--accent-line);border-radius:14px;
+  }
+  .notes-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+  .notes-on{font:12.5px/1.4 var(--mono);color:var(--ink-mute)}
+  .notes-on strong{font-weight:500;color:var(--accent)}
+  .add{display:flex;gap:10px}
+  .add input{flex:1;min-width:0}
+  .notes-status{font-size:14px;color:var(--ink-dim)}
+  .notes-status:empty{display:none}
+  .notes-status[data-tone="bad"]{color:var(--signal)}
+  .note{display:grid;gap:6px;padding:14px 0;border-top:1px solid var(--rule)}
+  .note:last-child{padding-bottom:2px}
+  .note-text{font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+  .note.is-opaque .note-text{color:var(--ink-mute)}
+  .note-meta{
+    display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;
+    font:12px/1.4 var(--mono);color:var(--ink-mute);
+  }
+  .note-meta code{font-size:1em}
+  .link{
+    appearance:none;background:none;border:0;cursor:pointer;
+    margin-left:auto;padding:8px 2px;color:var(--accent);font:inherit;
+  }
+  .link:hover{text-decoration:underline;text-underline-offset:3px}
+  .note-edit{display:grid;gap:8px}
+  .note-edit-row{display:flex;gap:8px}
+  .note.is-editing .note-text,.note.is-editing .link{display:none}
+
+  /* ===== THE NODES: outlined; the selected one is wired to the app ===== */
+  .nodes{display:grid;gap:16px;position:relative}
+  @media (min-width:720px){
+    .nodes{grid-template-columns:1fr 1fr}
+    /* The lead from the app to whichever node it runs on. */
+    .nodes::before{
+      content:"";position:absolute;top:-28px;height:28px;width:1px;
+      left:calc(25% - 4px);background:var(--accent-line);
+      transition:left .4s cubic-bezier(.2,.7,.2,1);
+    }
+    .nodes[data-selected="http"]::before{left:calc(75% + 4px)}
+  }
+  @media (prefers-reduced-motion:reduce){ .nodes::before{transition:none} }
+  .node{
+    display:flex;flex-direction:column;gap:12px;min-width:0;padding:18px;
+    border:1px solid var(--rule-2);border-radius:10px;
+    transition:border-color .2s;
+  }
+  .node.is-selected{border-color:var(--accent-line)}
+  .node-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px}
+  .health{display:inline-flex;align-items:center;gap:8px;font:12.5px/1 var(--mono);color:var(--ink-dim)}
+  .lamp{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--ink-mute)}
+  .node[data-health="healthy"] .lamp{background:var(--accent);border-color:var(--accent)}
+  .node[data-health="unreachable"] .lamp,.node[data-health="unhealthy"] .lamp{border-color:var(--signal)}
+  .node[data-health="unreachable"] .health,.node[data-health="unhealthy"] .health{color:var(--signal)}
+  .node-what,.node-why,.fine{font-size:14px;line-height:1.5;color:var(--ink-dim)}
+  .node-why:empty{display:none}
+  .serves{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;font:12.5px/1.5 var(--mono)}
+  .serves:empty{display:none}
+  .serves dt{color:var(--ink-mute)}
+  .serves dd{overflow-wrap:anywhere}
+  .address label{display:block;margin-bottom:6px;font:12px/1 var(--mono);color:var(--ink-mute)}
+  .address-row{display:flex;gap:8px}
+  .address input{flex:1;min-width:0;font:13px/1 var(--mono)}
+  .start summary{cursor:pointer;padding:4px 0;font-size:15px;font-weight:500}
+  .start .fine{max-width:68ch}
+  .fine code{white-space:nowrap}
+  .cmds{display:grid;gap:8px;margin:10px 0 12px;counter-reset:cmd}
+  .cmds li{position:relative;counter-increment:cmd}
+  .cmds li::before{
+    content:counter(cmd);position:absolute;left:12px;top:12px;
+    font:12.5px/1.6 var(--mono);color:var(--ink-mute);
+  }
+  .cmd{
+    padding:12px 66px 12px 32px;background:var(--panel);
+    border:1px solid var(--rule);border-radius:8px;
+    font:12.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;
+  }
+  .cmd code{font-size:1em}
+  .cmd span{display:inline-block} /* a long command breaks between arguments first */
+  .copy{
+    appearance:none;position:absolute;top:8px;right:8px;cursor:pointer;
+    padding:7px 9px;background:transparent;border:1px solid var(--rule-2);border-radius:5px;
+    color:var(--ink-dim);font:11px/1 var(--mono);
+  }
+  .copy:hover{color:var(--ink)}
+  .pick{
+    margin-top:auto;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;
+    border:1px solid var(--rule-2);border-radius:10px;cursor:pointer;font-size:15px;font-weight:500;
+  }
+  .pick input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+  .pick.is-off{opacity:.5;cursor:not-allowed}
+  .node.is-selected .pick{border-color:transparent;background:var(--accent-soft);color:var(--accent);cursor:default}
+
+  /* ===== THE MOVE ===== */
+  .move{display:grid;gap:12px}
+  .move-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+  .move-note{flex:1;min-width:220px;font-size:14px;color:var(--ink-dim)}
+  .move-note:empty{display:none}
+  .move-how{font-size:15px;color:var(--ink-dim);max-width:68ch}
+  .move-limit{font-size:15px;max-width:68ch;padding-left:14px;border-left:2px solid var(--ink-mute)}
+  .move-sum{font-size:15px;max-width:68ch}
+  .move-sum[data-tone="bad"]{color:var(--signal)}
+  .moved{margin-top:10px;border-top:1px solid var(--rule);font:12.5px/1.5 var(--mono)}
+  .moved li{
+    display:grid;grid-template-columns:minmax(0,1.1fr) 11ch minmax(0,1.5fr);gap:2px 14px;
+    padding:8px 0;border-bottom:1px solid var(--rule);
+  }
+  .moved-uri{overflow-wrap:anywhere}
+  .moved-size{color:var(--ink-mute);text-align:right}
+  .moved-what{color:var(--ink-dim)}
+  .moved li[data-state="verified"] .moved-what{color:var(--accent)}
+  .moved li[data-state="failed"] .moved-what{color:var(--signal)}
+  @media (max-width:520px){
+    .moved li{grid-template-columns:minmax(0,1fr) 11ch}
+    .moved-what{grid-column:1 / -1}
+  }
+
+  /* ===== THE WIRE: a ledger, no surface of its own ===== */
+  .wire{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .wire-head{display:flex;align-items:baseline;gap:12px}
+  .wire-count{margin-right:auto;font:12.5px/1 var(--mono);color:var(--ink-mute)}
+  .wire-what{font-size:14px;line-height:1.5;color:var(--ink-dim);max-width:62ch}
+  .calls{
+    min-height:120px;max-height:min(64vh,520px);overflow:auto;overscroll-behavior:contain;
+    border-top:1px solid var(--rule);font:12.5px/1.5 var(--mono);
+  }
+  .calls:empty::after{content:"No calls yet.";display:block;padding:12px 0;color:var(--ink-mute)}
+  @media (min-width:1040px){
+    .wire{
+      position:sticky;top:20px;max-height:calc(100dvh - 40px);
+      padding-left:28px;border-left:1px solid var(--rule);
+    }
+    .calls{flex:1;min-height:0;max-height:none}
+  }
+  .call{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid var(--rule)}
+  .call-head{display:grid;grid-template-columns:3ch 7ch 7ch minmax(0,1fr);gap:10px;align-items:baseline}
+  .call-n{color:var(--ink-mute);text-align:right}
+  .call-node{color:var(--ink-dim)}
+  .call-node.is-http{color:var(--bridge-ink)}
+  .call-verb{font-weight:500}
+  .call-result{color:var(--ink-dim);text-align:right;overflow-wrap:anywhere}
+  .call[data-state="fail"] .call-result{color:var(--signal)}
+  .call-args{display:grid;gap:1px;padding-left:calc(3ch + 10px)}
+  .uri{overflow-wrap:anywhere}
+  .uri-space{color:var(--ink-mute)}
+  .call.is-frame .call-verb{font-weight:400;color:var(--ink-dim)}
+  .mark{padding:12px 0 8px;border-bottom:1px solid var(--rule);color:var(--accent)}
+
+  /* ===== FOOT ===== */
+  .foot{border-top:1px solid var(--rule)}
+  .foot-in{
+    max-width:1240px;margin:0 auto;padding:24px 20px 44px;
+    display:flex;flex-wrap:wrap;gap:10px 28px;font-size:14px;
+  }
+  .noscript{margin:0 0 28px;padding:14px 16px;border:1px solid var(--signal);border-radius:10px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="/" aria-label="b3nd home"><b-3>b3nd</b-3></a>
+    <span class="crumb">demo</span>
+    <span class="spacer"></span>
+    <button class="chip" id="theme" type="button">theme</button>
+  </div>
+</header>
+
+<main class="page">
+  <section class="intro">
+    <h1>The app is a view. The data is yours, and it moves.</h1>
+    <p class="lede">This notes app has no backend of its own. It talks to a <b-3>b3nd</b-3> node, and a node is anything that answers four functions: <code>receive</code>, <code>read</code>, <code>observe</code> and <code>status</code>. Below, the same app runs on two different nodes, and one button moves your notes from one to the other.</p>
+    <p class="where">Your notes are outputs under <code id="space">mutable://open/b3nd-demo/</code></p>
+  </section>
+
+  <noscript><p class="noscript">This page needs JavaScript. The app and the node in this browser are both scripts.</p></noscript>
+
+  <div class="stage">
+    <div class="flow">
+
+      <section class="notes" aria-labelledby="notes-h">
+        <div class="notes-head">
+          <h2 id="notes-h">Notes</h2>
+          <p class="notes-on">running on <strong id="notes-on">this browser</strong></p>
+        </div>
+        <form class="add" id="add">
+          <label class="sr" for="add-text">New note</label>
+          <input id="add-text" type="text" autocomplete="off" maxlength="2000" placeholder="Write a note">
+          <button class="btn primary" id="add-btn" type="submit">Add note</button>
+        </form>
+        <p class="notes-status" id="notes-status" role="status"></p>
+        <ul class="note-list" id="note-list" aria-label="Notes on the selected node"></ul>
+      </section>
+
+      <section class="nodes" id="nodes" data-selected="local" aria-label="The two nodes">
+
+        <article class="node" id="node-local" data-health="checking">
+          <header class="node-head">
+            <h2>this browser</h2>
+            <p class="health"><span class="lamp"></span><span id="health-local">checking</span></p>
+          </header>
+          <p class="node-what">A node written over <code>localStorage</code>. Notes kept here stay on this device.</p>
+          <p class="node-why" id="why-local"></p>
+          <dl class="serves" id="serves-local"></dl>
+          <label class="pick" id="pick-local"><input type="radio" name="node" value="local"><span>Run the app here</span></label>
+        </article>
+
+        <article class="node" id="node-http" data-health="checking">
+          <header class="node-head">
+            <h2>a node over HTTP</h2>
+            <p class="health"><span class="lamp"></span><span id="health-http">checking</span></p>
+          </header>
+          <form class="address" id="address">
+            <label for="http-url">Address</label>
+            <div class="address-row">
+              <input id="http-url" type="url" inputmode="url" spellcheck="false" autocomplete="off" autocapitalize="off" value="http://127.0.0.1:9942">
+              <button class="btn quiet" type="submit">Check</button>
+            </div>
+          </form>
+          <p class="node-why" id="why-http"></p>
+          <dl class="serves" id="serves-http"></dl>
+          <label class="pick" id="pick-http"><input type="radio" name="node" value="http"><span>Run the app here</span></label>
+        </article>
+
+      </section>
+
+      <details class="start" id="start" open>
+        <summary>Start a node on your machine</summary>
+        <ol class="cmds">
+          <li><pre class="cmd"><code><span>deno install</span> <span>--global</span> <span>-A</span> <span>-n bnd</span> <span>jsr:@bandeira-tech/b3nd-cli</span></code></pre><button class="copy" type="button">copy</button></li>
+          <li><pre class="cmd"><code><span>bnd node</span> <span>--rig https://b3nd.org/demo/node.rig.ts</span> <span>--http=127.0.0.1:9942</span> <span>--cors '*'</span></code></pre><button class="copy" type="button">copy</button></li>
+        </ol>
+        <p class="fine">Both commands need <a href="https://deno.com/">Deno</a>. This rig keeps outputs in memory, so they last until the node stops. With <code>--cors '*'</code>, any page open in this browser can reach the node while it runs. Your browser may ask before it lets this page reach a node on your own machine.</p>
+      </details>
+
+      <section class="move" aria-labelledby="move-h">
+        <h2 class="sr" id="move-h">Move</h2>
+        <div class="move-act">
+          <button class="btn primary" id="move-btn" type="button" disabled>Move notes to a node over HTTP</button>
+          <p class="move-note" id="move-note"></p>
+        </div>
+        <p class="move-how">Move copies every output under your prefix to the other node, reads each one back from there, compares the bytes, and only then switches the app.</p>
+        <p class="move-limit">Move does not delete: the default HTTP binding carries bytes only, so there is no way to send a delete over it today, and the old copy stays on the old node.</p>
+        <div id="move-result" role="status"></div>
+      </section>
+
+    </div>
+
+    <aside class="wire" aria-labelledby="wire-h">
+      <div class="wire-head">
+        <h2 id="wire-h">Wire log</h2>
+        <span class="wire-count" id="wire-count">0 calls</span>
+        <button class="chip" id="wire-clear" type="button">clear</button>
+      </div>
+      <p class="wire-what">Every call the notes app and the move make, in order. The whole app is three verbs: <code>receive</code>, <code>read</code>, <code>observe</code>. Calls to <code>status</code>, and the node cards' own count of your outputs, are left out.</p>
+      <ol class="calls" id="calls" tabindex="0" aria-label="Calls, oldest first"></ol>
+    </aside>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <a href="/protocol/">The protocol document</a>
+    <a href="/demo/pin.js">pin.js, the HTTP client this page uses</a>
+    <a href="/demo/local-pin.js">local-pin.js, the node in this browser</a>
+    <a href="/demo/demo.js">demo.js, the app and the move</a>
+  </div>
+</footer>
+
+<script type="module" src="/demo/demo.js"></script>
+</body>
+</html>
