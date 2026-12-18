@@ -157,7 +157,8 @@ yields batches. Each batch is a non-empty list of concrete URIs that changed and
 matched one of the locators.</p>
 <p>A batch says which URIs changed and nothing about their content. The observer
 calls <code>read</code> for the ones it cares about. Locators are matched against URIs as
-segment globs: <code>*</code> matches within one path segment, <code>**</code> matches any depth.</p>
+segment globs: <code>*</code> stands for exactly one whole path segment, and a final <code>**</code>
+for one or more.</p>
 <p>The stream ends when the caller cancels. Nothing is replayed: an observer sees
 changes from the moment it subscribed.</p>
 <h3 id="protocol-2-4-status">2.4 <code>status</code></h3>
@@ -702,7 +703,10 @@ exports &quot;everything under a prefix&quot; without a trailing slash takes its
 neighbour&#39;s outputs with it.</li>
 <li><strong>A node&#39;s limits have no standard place.</strong> A payload cap, a batch cap or an
 expiry can only go in the free-form <code>details</code>, so a caller learns of them by
-reading a key no document names, or by being refused.</li>
+reading a key no document names, or by being refused. The demo node on
+b3nd.org puts them in <code>details.limits</code> as <code>payloadBytes</code>, <code>batch</code>,
+<code>locatorsPerRead</code> and <code>expiresAfterSeconds</code>; that is one node&#39;s choice, not
+a rule.</li>
 <li><strong>Two stores disagree about <code>ls</code>.</strong> Without a trailing slash on the prefix,
 the memory store lists the direct children and the SQLite store answers
 <code>[]</code>.</li>
@@ -735,10 +739,12 @@ prefix you plan to use against <code>resources.receive</code> and <code>resource
 patterns, and stop with a clear message if it is not covered. If you have no
 prefix yet, take one inside the first pattern the node accepts, as the sample
 below does. Whether <code>resources.observe</code> lists anything decides step 5.</li>
-<li><strong>Give each person their own prefix.</strong> Generate a random id once, keep it in
-the browser, and put everything under <code>&lt;something the node accepts&gt;/&lt;id&gt;/</code>.
-On a node that takes anyone&#39;s writes this is what keeps two people apart. It
-is not access control: anyone who knows the prefix can read and write it.</li>
+<li><strong>Give each space its own prefix.</strong> Generate a short random id once and put
+everything under <code>&lt;something the node accepts&gt;/&lt;id&gt;/</code>. Keep the id in the
+browser for a space one person uses; put it in the page&#39;s address for one
+that people share. On a node that takes anyone&#39;s writes this is what keeps
+two spaces apart. It is not access control: anyone who knows the prefix can
+read and write it.</li>
 <li><strong>Store one output per item.</strong> Encode each item to bytes once (JSON is fine)
 and write it at <code>&lt;prefix&gt;/&lt;name&gt;</code>. Name items so that sorting gives the order
 you want, for example a zero-padded timestamp and a random suffix. Do not
@@ -768,7 +774,11 @@ const { receive = [], read = [], observe = [] } = status.resources ?? {};
 const root = receive.includes(&quot;**&quot;)
   ? &quot;mutable://open/my-app&quot; // the node takes anything: choose your own
   : receive[0].replace(/\/\*\*$/, &quot;/my-app&quot;); // inside the first place it takes
-const prefix = `${root}/${mySpaceId}/notes`; // 2. one random id per person
+// 2. one short random id per space, kept in the page&#39;s address so it can be shared
+const mySpaceId = location.hash.slice(1) ||
+  (location.hash = crypto.randomUUID().slice(0, 12)).slice(0, 12);
+const prefix = `${root}/${mySpaceId}`;
+// a pattern covers uris, so ask about a uri under the prefix, not the prefix
 if (!serves(receive, `${prefix}/x`) || !serves(read, `${prefix}/x`)) {
   throw new Error(`This node does not serve ${prefix}`);
 }
@@ -788,6 +798,7 @@ const [[, uris]] = await node.read([`${prefix}/?fn=ls&amp;format=uris`]);
 const notes = [];
 for (let i = 0; i &lt; uris.length; i += 32) {
   for (const [uri, payload] of await node.read(uris.sort().slice(i, i + 32))) {
+    if (payload === null) continue; // gone since it was listed
     try {
       notes.push({ uri, value: fromBytes(payload) });
     } catch {
@@ -820,6 +831,10 @@ same outputs.</li>
 keeps an output. There is no standard place for these yet; look in
 <code>status().details</code>, and expect a refusal or a <code>400</code> when one is exceeded. On a
 node that expires outputs, &quot;survives closing the browser&quot; lasts that long.</li>
+<li><strong>Order across devices</strong> comes from each device&#39;s clock when names start with
+a timestamp. Two devices with different clocks interleave oddly; nothing here
+gives a shared order. How often to poll a node without <code>observe</code> is yours to
+choose; a few seconds is typical.</li>
 <li><strong>Short prefixes.</strong> On the Cloudflare image a listing fails once its prefix
 reaches about 50 bytes (binding document, section 9, gap 12), so keep the part
 before your items short.</li>
