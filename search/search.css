@@ -238,3 +238,5 @@ details.tables{margin-top:28px}
   .lab,.fold{padding:12px}
 }
 .doc h3.sub + .fine{margin-top:10px}
+.nodes-table td{font-family:var(--mono);font-size:12.5px}
+.nodes-table + .fine,.table-wrap + .fine.small{margin-top:10px}

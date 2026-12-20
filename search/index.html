@@ -162,6 +162,19 @@
       </div>
     </div>
 
+    <div class="table-wrap">
+    <table class="nodes-table">
+      <thead><tr><th scope="col">search, 10,000 records, page of 20</th><th scope="col">elasticsearch</th><th scope="col">neo4j</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">absent word</th><td>0.8 ms · 5 docs</td><td>5.6 ms · 1 hit</td></tr>
+        <tr><th scope="row">rare word</th><td>0.8 ms · 23 docs</td><td>4.5 ms · 18 hits</td></tr>
+        <tr><th scope="row">dense word</th><td>0.9 ms · 138 docs</td><td>5.3 ms · 69 hits</td></tr>
+        <tr><th scope="row">rare here, dense elsewhere</th><td>0.8 ms · 21 docs</td><td>11.8 ms · 8,771 hits</td></tr>
+        <tr><th scope="row">index size</th><td>4.1 MB</td><td>17 MiB</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="fine small">p50 wall time over 100 runs, local containers on one virtual machine, over HTTP. Both pass the conformance suite on six seeds with rewrites and deletes. Elasticsearch filters by scope before it matches words; Neo4j keeps no word list per owner, which is its weak case.</p>
     <p class="fine">Every search node is held to the same conformance suite, so swapping one for another changes speed and cost, never which rows come back. That makes them comparable: run the same searches against each, on the same data, and measure. What one backend offers beyond the floor, relevance ranking for example, is a declared extension, not a change to the floor.</p>
   </section>
 
@@ -295,7 +308,6 @@
         <h3>Open</h3>
         <ul class="rules">
           <li>Release: b3nd-save <code>./search</code>, and the b3nd-move fixes it leans on.</li>
-          <li>Elasticsearch and Neo4j search nodes: being built against the conformance suite.</li>
           <li>Ranking: the floor is exact match in URI order. A ranked answer would be a declared extension whose rows must equal the floor's, in any order.</li>
           <li>Bytes in listings over gRPC, WebSocket and NDJSON.</li>
           <li>Cloudflare D1, untested.</li>

@@ -2,7 +2,7 @@
 
 Status: proposal. Code on b3nd-save branch `feat/search` (export
 `@bandeira-tech/b3nd-save/search`), unreleased. Elasticsearch and Neo4j search
-nodes are being built against the same conformance suite.
+nodes pass the same conformance suite.
 
 ## The ask
 
