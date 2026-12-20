@@ -52,7 +52,7 @@
     <p class="lede">Any locator a node already reads can carry <code>?search=</code>. The node behind it decides how to answer, and answers only inside the walls the locator draws. A store that cannot answer says so; nothing about the rows changes except which ones come back.</p>
   </div>
 
-  <pre class="hero-uri" aria-label="An example search locator"><span class="u-wall">mutable://app/orgs/o/u1/notes/</span><span class="u-hole">{id}</span><span class="u-q">?search=</span><span class="u-words">orc jose</span><span class="u-q">&amp;limit=20</span></pre>
+  <pre class="hero-uri" aria-label="An example search locator"><span class="u-wall">mutable://app/orgs/o/u1/notes/</span><span class="u-hole">{id}</span><span class="u-q">?search=</span><span class="u-words">roof jose</span><span class="u-q">&amp;limit=20</span></pre>
 
   <!-- ===================================================== today -->
   <section aria-labelledby="today">
@@ -112,7 +112,7 @@
       <li>
         <span class="who">client</span>
         <span class="does">Writes the URL. Knows the words and which slice it wants.</span>
-        <code>…/notes/{id}?search=orc&amp;limit=20</code>
+        <code>…/notes/{id}?search=pres&amp;limit=20</code>
       </li>
       <li>
         <span class="who">wire</span>
@@ -246,9 +246,9 @@
     <p class="fine after-h2">One rule, the same in every strategy: a record matches when every word of the search is the start of some word of the record's text. Text is folded first: accents and case fall away, compatibility forms are unified, words are runs of letters and digits.</p>
     <div class="fold">
       <label for="text-in">Record text</label>
-      <input type="text" id="text-in" spellcheck="false" value="Orçamento da reunião com José, às 14h">
+      <input type="text" id="text-in" spellcheck="false" value="Presupuesto de la reunión con José, a las 14h">
       <label for="q-in">Search</label>
-      <input type="text" id="q-in" spellcheck="false" value="orc jose">
+      <input type="text" id="q-in" spellcheck="false" value="pres jose">
       <p class="words" id="words" aria-live="polite"></p>
     </div>
     <ul class="rules">

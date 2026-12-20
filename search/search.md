@@ -9,9 +9,9 @@ nodes are being built against the same conformance suite.
 Any locator a node reads can carry `?search=<words>`:
 
 ```
-mutable://app/orgs/o/u1/notes/{id}?search=orc jose&limit=20
-mutable://app/orgs/o/u1/notes/{id}?search=orc&format=records
-mutable://app/orgs/o/u1/**?fn=find&search=orc&format=uris
+mutable://app/orgs/o/u1/notes/{id}?search=pres jose&limit=20
+mutable://app/orgs/o/u1/notes/{id}?search=pres&format=records
+mutable://app/orgs/o/u1/**?fn=find&search=pres&format=uris
 ```
 
 - A template (`{hole}`) answers URIs, or rows with `format=records`.
