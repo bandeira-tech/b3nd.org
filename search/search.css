@@ -240,3 +240,26 @@ details.tables{margin-top:28px}
 .doc h3.sub + .fine{margin-top:10px}
 .nodes-table td{font-family:var(--mono);font-size:12.5px}
 .nodes-table + .fine,.table-wrap + .fine.small{margin-top:10px}
+
+/* ---- the architecture sections ---- */
+.intro + .hero-uri + .elsewhere{margin-top:28px}
+.fine + pre.code,.fine + .parts{margin-top:14px}
+pre.code + .fine,pre.code + .table-wrap,.table-wrap + .rules,.rigmap + .fine,.stack + .fine,.rules + .fine{margin-top:16px}
+pre.code + .fine.small{margin-top:10px}
+#node-says{font-size:12.5px;color:var(--ink-dim)}
+.decl{font-size:12.5px}
+#decl-hash{overflow-wrap:anywhere}
+.stack .does code{white-space:nowrap}
+.cell{grid-template-columns:minmax(3.6em,auto) minmax(0,1fr)}
+.omni + .fine{margin-top:14px}
+.stack.moves li{grid-template-columns:130px minmax(0,1fr)}
+.stack.moves{counter-reset:move}
+.stack.moves .who::before{counter-increment:move;content:counter(move) " ";color:var(--ink-mute);font-weight:400}
+.nodes-table.wide{min-width:560px}
+.nodes-table tbody th{font-size:13.5px}
+.group.walled h4 span{color:var(--ink-mute)}
+.group.walled p{margin-top:6px;font-size:13.5px;color:var(--ink-dim)}
+.omni-sum{font:12.5px/1.4 var(--mono);color:var(--ink-dim)}
+@media (max-width:560px){
+  .stack.moves li{grid-template-columns:1fr}
+}

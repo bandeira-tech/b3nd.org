@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#050807" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#FFFCF8" media="(prefers-color-scheme: light)">
 <title>Search in b3nd: a search is a read with words in it</title>
-<meta name="description" content="A proposal: any b3nd locator can carry ?search=. The node behind it chooses how to answer, inside the walls the locator draws. What a match is, who answers, and what each way of answering costs.">
+<meta name="description" content="How search works in b3nd: the words ride in the locator of an ordinary read, one small contract, three owners kept apart, any engine behind it, an index that follows the store, refusals as data. What was measured, and what is not proven.">
 <meta name="robots" content="noindex">
 <link rel="alternate" type="text/markdown" href="/search/search.md" title="This page for agents">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23050807'/%3E%3Ctext x='32' y='48' font-family='American Typewriter,serif' font-size='52' text-anchor='middle' fill='%2339FF88'%3E3%3C/text%3E%3C/svg%3E">
@@ -30,16 +30,17 @@
 <!--
   DIRECTION. A design document that runs. The site's own world (/learn's
   tokens, Inter 300 display, mono for anything typed), one column, and
-  three things that move: a locator taken apart, the records it reaches,
-  and what each way of answering read on a measured node.
-  MODE. Read. The visitor is a protocol author, an operator or an agent
-  deciding whether search fits b3nd's shape. Everything is checkable:
-  the locator reader on this page is checked against the library.
+  the things that move: a locator taken apart, the records it reaches,
+  one read over several indexes, and what each way of answering read.
+  MODE. Read. The visitor is an application author, an operator or an
+  agent deciding whether search fits b3nd's shape. Everything is checkable:
+  the reader on this page is a port of the library's, checked against it,
+  and every number names where it was measured.
 -->
 <header class="top">
   <div class="top-in">
     <a class="brand" href="/" aria-label="b3nd home"><b-3>b3nd</b-3></a>
-    <nav class="crumbs" aria-label="Where you are"><span>proposal</span><span aria-hidden="true">/</span><span class="here">search</span></nav>
+    <nav class="crumbs" aria-label="Where you are"><span>architecture</span><span aria-hidden="true">/</span><span class="here">search</span></nav>
     <button class="chip" id="theme" type="button">theme</button>
   </div>
 </header>
@@ -47,30 +48,75 @@
 <main class="page doc">
 
   <div class="intro">
-    <p class="status"><span class="dot" aria-hidden="true"></span><span>Proposal. The code is on b3nd-save <code>feat/search</code>, unreleased.</span></p>
+    <p class="status"><span class="dot" aria-hidden="true"></span><span>Not released. The code is on branches of b3nd-save, b3nd-move and b3nd-core. Every number below was measured on one laptop.</span></p>
     <h1>A search is a read with words in it.</h1>
-    <p class="lede">Any locator a node already reads can carry <code>?search=</code>. The node behind it decides how to answer, and answers only inside the walls the locator draws. A store that cannot answer says so; nothing about the rows changes except which ones come back.</p>
+    <p class="lede">The words ride in the locator of an ordinary read. There is no search endpoint and no query language, so anything that can read can ask, and any node that reads can sit behind a node that answers. What is outside one small contract is refused, never guessed at.</p>
   </div>
 
   <pre class="hero-uri" aria-label="An example search locator"><span class="u-wall">mutable://app/orgs/o/u1/notes/</span><span class="u-hole">{id}</span><span class="u-q">?search=</span><span class="u-words">roof jose</span><span class="u-q">&amp;limit=20</span></pre>
 
-  <!-- ===================================================== today -->
+  <nav class="elsewhere" aria-label="On this page">
+    <h3>on this page</h3>
+    <ul>
+      <li><a href="#contract">the contract</a></li>
+      <li><a href="#anatomy">a locator, taken apart</a></li>
+      <li><a href="#owners">three owners</a></li>
+      <li><a href="#omni">one read over many</a></li>
+      <li><a href="#refusal">refusals</a></li>
+      <li><a href="#engines">engines</a></li>
+      <li><a href="#follow">following the store</a></li>
+      <li><a href="#topology">topology</a></li>
+      <li><a href="#measured">measured</a></li>
+      <li><a href="#unproven">not proven</a></li>
+      <li><a href="/learn/run/?rung=find">run it: the Find rung</a></li>
+    </ul>
+  </nav>
+
+  <!-- ===================================================== without -->
   <section aria-labelledby="today">
-    <h2 id="today">Why now</h2>
-    <p class="fine after-h2">Without search, a node can only hand over everything under a prefix and let the client look. On a fixture of 16,302 records, one tenant's 5,000 records among 40 others' plus shared aggregates, every question cost the same:</p>
+    <h2 id="today">Without it</h2>
+    <p class="fine after-h2">Without search, a client finds a record by reading a whole region and filtering it. On a fixture of 16,302 records, run locally in one SQLite Durable Object, with one tenant's 5,000 records among 40 others' plus shared aggregates, every question cost the same:</p>
     <dl class="stats">
       <div><dt>rows read for any question</dt><dd>8,305</dd></div>
       <div><dt>bytes read</dt><dd>3.8 MB</dd></div>
       <div><dt>bytes on the wire</dt><dd>31.4 MB</dd></div>
       <div class="after"><dt>a searched page of 20, even by scan</dt><dd>≤ 11.8 KB</dd></div>
     </dl>
-    <p class="fine">The wire figure is why b3nd-move needed nested frames: a listing's rows travelled as one JSON slot, so each payload's bytes went out as <code>{"0":123,…}</code>, 8.3 times their size. A client that asks with <code>Accept: application/octet-stream; outputs-frame=2</code> now gets them as bytes (b3nd-move <code>fix/listing-bytes-over-http</code>).</p>
+    <p class="fine">The wire figure belongs to the transport: a listing's rows travelled as one JSON slot, so each payload byte went out as text, about eight times its size. Nested frames carry them as bytes to a client that asks with <code>Accept: application/octet-stream; outputs-frame=2</code>. They are on b3nd-move branches, not released.</p>
+  </section>
+
+  <!-- ===================================================== contract -->
+  <section aria-labelledby="contract">
+    <h2 id="contract">One small contract</h2>
+    <p class="fine after-h2">Everything a node must do to answer a search fits in this list. Every way of answering is held to it by one conformance suite, so they differ in what they cost and never in which rows come back.</p>
+    <ul class="rules">
+      <li>A record matches when every word of the search is the start of some word of the record's text.</li>
+      <li>Text is folded first: case, accents and compatibility forms fall away. A word is a run of letters and digits, cut at 64 code points.</li>
+      <li>At most 8 words. A search with no words is refused, not answered with everything.</li>
+      <li>Answers come in code-point order of URI. <code>limit</code> cuts a page, and the page ends in a cursor slot: the same locator with <code>cursor=</code> the last URI, and <code>{ next }</code>. The next page is that locator.</li>
+      <li><code>x-order=relevance</code> or <code>x-order=recent</code> asks for the same rows in another order. A node answers only the orders it declares and refuses the rest. It never answers one order as another.</li>
+      <li>A search changes which rows come back, never their shape: a template answers URIs, or rows with <code>format=records</code>; a listing answers rows, or URIs with <code>format=uris</code>.</li>
+      <li>Everything else is refused: <code>page</code>, <code>sortBy</code>, <code>sortOrder</code>, <code>fields</code>, a second <code>search</code>, <code>fn=read</code>. A plain store refuses <code>?search=</code> itself, as a parameter it does not know.</li>
+    </ul>
+
+    <h3 class="sub">Try the match rule</h3>
+    <div class="fold">
+      <label for="text-in">Record text</label>
+      <input type="text" id="text-in" spellcheck="false" value="Presupuesto de la reunión con José, a las 14h">
+      <label for="q-in">Search</label>
+      <input type="text" id="q-in" spellcheck="false" value="pres jose">
+      <p class="words" id="words" aria-live="polite"></p>
+    </div>
+
+    <h3 class="sub">An order a cursor can hold</h3>
+    <p class="fine">Relevance here is one number computed from the record alone: 4096 for each search word the record says whole, plus 4095 less its count of distinct words. So <code>dent</code> finds "dent" before "dentist", and of two that say it whole, the shorter comes first. <code>recent</code> goes by the time the application declared, never by when the bytes landed. No engine's own scoring is used: one that weighs a word by how many records hold it moves every row's score on a write anywhere, and a cursor by score would then skip or repeat rows nobody touched.</p>
   </section>
 
   <!-- ===================================================== anatomy -->
   <section aria-labelledby="anatomy">
     <h2 id="anatomy">Take a locator apart</h2>
-    <p class="fine after-h2">Type a locator, or pick one. This reader accepts and refuses exactly what the library does; it is checked against <code>parseSearchLocator</code> on every case listed in the proposal.</p>
+    <p class="fine after-h2">Type a locator, or pick one. The reader on this page is a port of the library's, checked against it on the same locators, texts, declarations and records. The node it runs on holds 40 records in two orgs and says of itself:</p>
+    <p class="parts" id="node-says"></p>
 
     <div class="lab" id="lab">
       <label class="sr" for="loc">Locator</label>
@@ -83,12 +129,9 @@
         <p class="verdict" id="verdict"></p>
       </div>
     </div>
-  </section>
 
-  <!-- ===================================================== records -->
-  <section aria-labelledby="reach">
-    <h2 id="reach">What it reaches</h2>
-    <p class="fine after-h2">The same locator, run in your browser over 40 records in two orgs. The walls are its literal prefix, everything before the first hole or wildcard. A scan reads every record inside them; an index reads about as many as it returns.</p>
+    <h3 class="sub" id="reach">What it reaches</h3>
+    <p class="fine">The same locator, run in your browser over the 40 records. The walls are its literal prefix, everything before the first hole or wildcard. A scan reads every record inside them; an index reads about as many as it returns.</p>
 
     <div class="counts" id="counts" aria-live="polite"></div>
     <div class="field" id="field" role="list" aria-label="Records"></div>
@@ -100,88 +143,64 @@
 
     <h3 class="answer-h">The answer</h3>
     <pre class="code answer" id="answer"></pre>
-    <p class="fine small">A page ends in a cursor slot: the same locator with <code>cursor=</code> the last URI, and <code>{ next }</code>. A search that matches nothing answers <code>[]</code>.</p>
+    <p class="fine small">A page ends in a cursor slot. A search that matches nothing answers <code>[]</code>. A sealed record has no text on the node and is never found there, which is not the same as it not being there.</p>
   </section>
 
-  <!-- ===================================================== path -->
-  <section aria-labelledby="path">
-    <h2 id="path">The path a search takes</h2>
-    <p class="fine after-h2">Five parts, each knowing only its own share. None of them is new except the search layer, which is a node in front of a node.</p>
+  <!-- ===================================================== owners -->
+  <section aria-labelledby="owners">
+    <h2 id="owners">Three owners, kept apart</h2>
+    <p class="fine after-h2">Search never learns the domain, and the domain never learns the engine. Each layer owns its share and hands the next one data, not code.</p>
 
     <ol class="stack">
       <li>
-        <span class="who">client</span>
-        <span class="does">Writes the URL. Knows the words and which slice it wants.</span>
-        <code>…/notes/{id}?search=pres&amp;limit=20</code>
+        <span class="who">domain</span>
+        <span class="does">An application: notes, tasks, payments. It says which records are found, which fields are their text and which is their time, in an index declaration. It writes no indexing code and never names an engine.</span>
+        <code>{ name, version, covers, except?, decode?, text, time? }</code>
       </li>
       <li>
-        <span class="who">wire</span>
-        <span class="does">Carries the locator byte for byte, and answers a refusal as 400.</span>
-        <code>b3nd-move · ?u=&lt;base64&gt;</code>
-      </li>
-      <li>
-        <span class="who">door</span>
-        <span class="does">Judges any read by its literal prefix: is it under a root this caller may read? Owner isolation is decided here and nowhere else.</span>
+        <span class="who">workflow</span>
+        <span class="does">Doors: who may ask, sharing, collaboration. A door judges a search like any read, by its literal prefix, and passes the locator through untouched. What lies outside a caller's walls it answers as nothing.</span>
         <code>literalScope(locator)</code>
       </li>
       <li class="new">
-        <span class="who">search layer</span>
-        <span class="does">Answers <code>?search=</code> inside the literal prefix. Same rows, same order, same cursor as the listing it narrows. Uses the protocol's <code>TextOf</code> to know what a record says.</span>
-        <code>searchable · ftsSearch · postingSearch</code>
-        <span class="side">index: inside the walls, never under a root a client lists</span>
-      </li>
-      <li>
-        <span class="who">store</span>
-        <span class="does">Holds the records. Asked <code>?search=</code> on its own, it refuses: unknown read param.</span>
-        <code>memory · sqlite · fs · s3 · …</code>
+        <span class="who">data</span>
+        <span class="does">Stores, indexes, followers. It runs the declaration without knowing what a note is, answers <code>?search=</code>, and says so in a slot when it cannot. A search node never authenticates anyone.</span>
+        <code>scan · postings · FTS5 · Elasticsearch · Neo4j</code>
+        <span class="side">index: outside every root a client lists</span>
       </li>
     </ol>
-  </section>
 
-  <!-- ===================================================== nodes -->
-  <section aria-labelledby="nodes">
-    <h2 id="nodes">Search nodes you can swap</h2>
-    <p class="fine after-h2">The search layer does not have to live in the store's process. A search node is a node: it receives the same outputs the store receives and answers <code>?search=</code>. The rig sends every write to both, and sends a search to whichever search node is chosen. Rows still come from the store, so an answer is never a stale copy.</p>
+    <h3 class="sub">A declaration is data</h3>
+    <p class="fine">This is one of the three this page's node serves. The application writes it as an ordinary output at a URI it owns, one record per version.</p>
+    <pre class="code decl" id="decl" aria-label="An index declaration"></pre>
+    <p class="fine small">Its content hash, computed on this page: <code id="decl-hash">…</code></p>
+    <ul class="rules">
+      <li>A node records the hash of the declaration's canonical JSON the first time it serves <code>name@version</code>, and refuses that key under any other hash. A version is never rewritten; a change is a new version.</li>
+      <li>A reader names the index it expects, <code>x-search.index=notes@1</code>. It is answered under that contract or refused. It is never quietly answered under another.</li>
+      <li>Two applications can declare their own index over the same records. Each answers under its own, and neither needs the other's code.</li>
+      <li>Payloads in an application's own byte schema are read through a decoder the operator registers by name. Which fields are text stays in the declaration.</li>
+      <li>A new index is refused while it fills and served once its fill completes. It is never answered part-filled.</li>
+    </ul>
 
-    <div class="rigmap" aria-label="A rig with a store and three search nodes">
-      <div class="rm-col rm-in">
-        <span class="rm-k">receive</span>
-        <code>[uri, payload]</code>
-      </div>
-      <div class="rm-fan" aria-hidden="true"></div>
-      <div class="rm-col rm-nodes">
-        <div class="rm-node store"><b>store</b><span>holds the records</span></div>
-        <div class="rm-node"><b>sqlite fts5</b><span>in the store's database</span></div>
-        <div class="rm-node"><b>elasticsearch</b><span>a node of its own</span></div>
-        <div class="rm-node"><b>neo4j</b><span>the URI tree as a graph</span></div>
-      </div>
-      <div class="rm-fan rm-back" aria-hidden="true"></div>
-      <div class="rm-col rm-in">
-        <span class="rm-k">read</span>
-        <code>…?search=</code>
-      </div>
-    </div>
-
+    <h3 class="sub">Who decides what</h3>
     <div class="table-wrap">
-    <table class="nodes-table">
-      <thead><tr><th scope="col">search, 10,000 records, page of 20</th><th scope="col">elasticsearch</th><th scope="col">neo4j</th></tr></thead>
+    <table class="who-table">
+      <thead><tr><th scope="col">part</th><th scope="col">decides</th><th scope="col">never decides</th></tr></thead>
       <tbody>
-        <tr><th scope="row">absent word</th><td>0.8 ms · 5 docs</td><td>5.6 ms · 1 hit</td></tr>
-        <tr><th scope="row">rare word</th><td>0.8 ms · 23 docs</td><td>4.5 ms · 18 hits</td></tr>
-        <tr><th scope="row">dense word</th><td>0.9 ms · 138 docs</td><td>5.3 ms · 69 hits</td></tr>
-        <tr><th scope="row">rare here, dense elsewhere</th><td>0.8 ms · 21 docs</td><td>11.8 ms · 8,771 hits</td></tr>
-        <tr><th scope="row">index size</th><td>4.1 MB</td><td>17 MiB</td></tr>
+        <tr><th scope="row">domain</th><td>what a record's text and time are; which leaves are records; what leaves a sealed record</td><td>how the search is answered</td></tr>
+        <tr><th scope="row">door</th><td>whether a literal prefix is the caller's to read; which indexes a key may name</td><td>what the words mean</td></tr>
+        <tr><th scope="row">operator</th><td>which engine; where the index lives; deadlines and page sizes; when to fill</td><td>what matches</td></tr>
+        <tr><th scope="row">client</th><td>the words, the slice, the page size, the order, the index it expects</td><td>which engine answers</td></tr>
+        <tr><th scope="row">store</th><td>nothing new; it refuses <code>?search=</code></td><td>anything about search</td></tr>
       </tbody>
     </table>
     </div>
-    <p class="fine small">p50 wall time over 100 runs, local containers on one virtual machine, over HTTP. Both pass the conformance suite on six seeds with rewrites and deletes. Elasticsearch filters by scope before it matches words; Neo4j keeps no word list per owner, which is its weak case.</p>
-    <p class="fine">Every search node is held to the same conformance suite, so swapping one for another changes speed and cost, never which rows come back. That makes them comparable: run the same searches against each, on the same data, and measure. What one backend offers beyond the floor, relevance ranking for example, is a declared extension, not a change to the floor.</p>
   </section>
 
   <!-- ===================================================== omnibar -->
   <section aria-labelledby="omni">
     <h2 id="omni">One box over everything she reaches</h2>
-    <p class="fine after-h2">Apps declare the searches they need, as locators with holes. A key grants some of them, with the holes bound to the key's owner. An omnibar is one read carrying one search locator per granted search. The door checks each against the key; the search nodes never see the key.</p>
+    <p class="fine after-h2">Applications declare the searches they need, as locators with holes. A key grants some of them, with the holes bound to the key's owner. An omnibar is one read carrying one search locator per grant, each naming its index. The door checks each locator against the key; the search node never sees the key. A slot that cannot be answered does not take the others with it.</p>
 
     <div class="omni" id="omni-lab">
       <div class="omni-key">
@@ -198,20 +217,74 @@
         <div class="omni-out" id="omni-out" aria-live="polite"></div>
       </div>
     </div>
-    <p class="fine small">The records are the same 40 as above. The read is real code: the locators are parsed by the same reader, matched by the same rule.</p>
+    <p class="fine small">The records are the same 40 as above, and the read is real code: the same reader, the same rule, the same node. Highlights are the client's work, built from the rows with the same folding.</p>
   </section>
 
-  <!-- ===================================================== cost -->
-  <section aria-labelledby="cost">
-    <h2 id="cost">Three ways to answer</h2>
-    <p class="fine after-h2">Every answer in every column was exact; they differ only in what they read and write. Rows read per search over one owner's notes and one org's records, on the same fixture.</p>
+  <!-- ===================================================== refusal -->
+  <section aria-labelledby="refusal">
+    <h2 id="refusal">A refusal is data, never a wall</h2>
+    <p class="fine after-h2">A read answers one slot per locator. A search's slot holds its answer, always an array, or a refusal, never one. So one read can come back partly answered, and a reader shows what it got.</p>
+    <pre class="code">{ "refused": {
+    "code": "deadline",
+    "message": "…",
+    "waitingOn": "Elasticsearch (index notes)"
+} }</pre>
+    <div class="table-wrap">
+    <table class="who-table">
+      <thead><tr><th scope="col">code</th><th scope="col">what happened</th><th scope="col">a reader</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">deadline</th><td>the node's deadline passed before this search was answered</td><td>shows the others' answers; may ask again</td></tr>
+        <tr><th scope="row">engine</th><td>the search engine failed</td><td>shows the others' answers; may ask again later</td></tr>
+        <tr><th scope="row">store</th><td>the node that holds the rows failed</td><td>shows the others' answers; may ask for URIs only meanwhile</td></tr>
+        <tr><th scope="row">unserved</th><td>the index the search names is not served here</td><td>asks under one the message says is served</td></tr>
+        <tr><th scope="row">filling</th><td>the index the search names is still filling</td><td>asks the version served meanwhile, or again later</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <ul class="rules">
+      <li>Every code describes the node's state, never the asker's rights. There is no forbidden code. A door answers what is outside a caller's walls as nothing, so a miss and a wall read the same.</li>
+      <li>What the caller got wrong still refuses the whole read, as a 400: no words, too many, an order the node does not declare, a malformed index name.</li>
+      <li>Deadlines and page sizes are required knobs, never defaults. A node that asks an engine outside its process is given both, and aborts the engine's request when the deadline passes.</li>
+      <li>Over HTTP a refusal is one more slot of a <code>200</code>. Checked locally against b3nd-move 0.21.0: a read of four locators, one on a stalled Elasticsearch, one on an index not served, one answered and one plain, came back as one <code>200</code> in 216 ms under a 200 ms deadline, holding two refusals, a page and the record's bytes.</li>
+    </ul>
+  </section>
 
+  <!-- ===================================================== engines -->
+  <section aria-labelledby="engines">
+    <h2 id="engines">Any engine behind the same contract</h2>
+    <p class="fine after-h2">Six ways of answering exist. One conformance suite holds each to the same rows, order, pages and refusals: it writes a seeded corpus, rewrites and deletes part of it, and checks random searches, templates and pages against the one definition of a match. Swapping one for another changes cost, never answers.</p>
+
+    <div class="rigmap" aria-label="A store and the search nodes that can answer for it">
+      <div class="rm-col rm-in">
+        <span class="rm-k">receive</span>
+        <code>[uri, payload]</code>
+      </div>
+      <div class="rm-fan" aria-hidden="true"></div>
+      <div class="rm-col rm-nodes">
+        <div class="rm-node store"><b>store</b><span>holds the records</span></div>
+        <div class="rm-node"><b>scan</b><span>any node; keeps nothing</span></div>
+        <div class="rm-node"><b>postings</b><span>an index as plain outputs</span></div>
+        <div class="rm-node"><b>sqlite fts5</b><span>in the store's database</span></div>
+        <div class="rm-node"><b>elasticsearch</b><span>a node beside the store</span></div>
+        <div class="rm-node"><b>neo4j</b><span>the URI tree as a graph</span></div>
+        <div class="rm-node"><b>fts5 in a durable object</b><span>records, journal and index in one object</span></div>
+      </div>
+      <div class="rm-fan rm-back" aria-hidden="true"></div>
+      <div class="rm-col rm-in">
+        <span class="rm-k">read</span>
+        <code>…?search=</code>
+      </div>
+    </div>
+    <p class="fine">Rows come from the store: a search node answers which URIs match, then reads those records from the store it was given, so a row is never a stale copy. A search node holds every record's words and has no auth of its own. Only the rig reaches it.</p>
+
+    <h3 class="sub">What each reads and writes</h3>
+    <p class="fine">Rows read per search over one tenant's two regions, on the 16,302-record fixture, run locally. Every answer in every column was exact.</p>
     <figure class="viz" id="read-viz">
       <div class="viz-legend" aria-hidden="true">
         <span><i class="sw s1"></i>scan</span>
         <span><i class="sw s2"></i>engine (SQLite FTS5)</span>
         <span><i class="sw s3"></i>postings</span>
-        <span><i class="rule-k"></i>today, any question: 8,305</span>
+        <span><i class="rule-k"></i>without search, any question: 8,305</span>
       </div>
       <div class="viz-plot" id="read-plot"></div>
       <figcaption>Rows read, log scale. Absent: no record has the word. Rare: 4 records do. Dense and medium: many do; the page is 20.</figcaption>
@@ -246,83 +319,152 @@
       <p class="fine small">A new record already writes 3 rows. Filling an engine index for existing data in runs of 500 records took 33 runs of at most 36 ms each.</p>
     </details>
 
-    <dl class="choose">
-      <dt>engine</dt><dd>The one to use on a node with SQLite FTS5 (Deno, Node, Cloudflare Durable Objects). Three rows per write, about half the store again in size.</dd>
-      <dt>scan</dt><dd>The floor every node can offer: no index, nothing to fill, reads the whole scope. Right for small scopes and for stores with no engine.</dd>
-      <dt>postings</dt><dd>Reads the least, built from plain b3nd records on any store; writes far too much until it writes in blocks. Kept as a design, not a recommendation.</dd>
-    </dl>
-  </section>
-
-  <!-- ===================================================== match -->
-  <section aria-labelledby="match">
-    <h2 id="match">What a match is</h2>
-    <p class="fine after-h2">One rule, the same in every strategy: a record matches when every word of the search is the start of some word of the record's text. Text is folded first: accents and case fall away, compatibility forms are unified, words are runs of letters and digits.</p>
-    <div class="fold">
-      <label for="text-in">Record text</label>
-      <input type="text" id="text-in" spellcheck="false" value="Presupuesto de la reunión con José, a las 14h">
-      <label for="q-in">Search</label>
-      <input type="text" id="q-in" spellcheck="false" value="pres jose">
-      <p class="words" id="words" aria-live="polite"></p>
-    </div>
-    <ul class="rules">
-      <li>At most 8 words; an empty search is refused, not answered with everything.</li>
-      <li>A word is cut at 64 code points.</li>
-      <li>No ranking: rows come back in code-point order of their URI, paged by cursor.</li>
-      <li>What a record's text is belongs to its protocol: <code>TextOf(uri, payload)</code>. A sealed record has none and is never found on the server; matching it is the client's work, after it opens it.</li>
-    </ul>
-  </section>
-
-  <!-- ===================================================== who -->
-  <section aria-labelledby="who">
-    <h2 id="who">Who decides what</h2>
+    <h3 class="sub">Search nodes beside the store</h3>
     <div class="table-wrap">
-    <table class="who-table">
-      <thead><tr><th scope="col">part</th><th scope="col">decides</th><th scope="col">never decides</th></tr></thead>
+    <table class="nodes-table">
+      <thead><tr><th scope="col">search, 10,000 records, page of 20</th><th scope="col">elasticsearch</th><th scope="col">neo4j</th></tr></thead>
       <tbody>
-        <tr><th scope="row">protocol</th><td>what a record's text is (<code>TextOf</code>); which leaves are records</td><td>how the search is answered</td></tr>
-        <tr><th scope="row">operator</th><td>scan, engine or postings; where the index lives; when to fill it</td><td>what matches</td></tr>
-        <tr><th scope="row">door</th><td>whether a literal prefix is the caller's to read</td><td>what the words mean</td></tr>
-        <tr><th scope="row">client</th><td>the words, the slice, the page size</td><td>which strategy answers</td></tr>
-        <tr><th scope="row">store</th><td>nothing new; it refuses <code>?search=</code></td><td>anything about search</td></tr>
+        <tr><th scope="row">absent word</th><td>0.8 ms · 5 docs</td><td>5.6 ms · 1 hit</td></tr>
+        <tr><th scope="row">rare word</th><td>0.8 ms · 23 docs</td><td>4.5 ms · 18 hits</td></tr>
+        <tr><th scope="row">dense word</th><td>0.9 ms · 138 docs</td><td>5.3 ms · 69 hits</td></tr>
+        <tr><th scope="row">rare here, dense elsewhere</th><td>0.8 ms · 21 docs</td><td>11.8 ms · 8,771 hits</td></tr>
+        <tr><th scope="row">index size</th><td>4.1 MB</td><td>17 MiB</td></tr>
       </tbody>
     </table>
     </div>
-    <p class="fine">A conformance suite holds every strategy to the same answers: <code>searchConformance(make, { seed })</code> writes, rewrites and deletes a seeded corpus, then checks every search against a naive reference, rows, order, pages and refusals.</p>
+    <p class="fine small">p50 wall time over 100 runs, local containers on one virtual machine, over HTTP. Elasticsearch filters by scope before it matches words. Neo4j keeps no word list per owner, so a word rare under one owner and common under the others is its weak case.</p>
+
+    <dl class="choose">
+      <dt>engine</dt><dd>For a node on SQLite with FTS5: a local file, a Durable Object. Three rows per write, about half the store again in size.</dd>
+      <dt>scan</dt><dd>The floor every node can offer: no index, nothing to fill, reads the whole scope. Right for small scopes and as the first step before an index.</dd>
+      <dt>postings</dt><dd>Reads the least and runs on any store that lists in order; a client can write them under blinded words for text only it can read. Its writes are dear.</dd>
+    </dl>
   </section>
 
-  <!-- ===================================================== open -->
-  <section aria-labelledby="open">
-    <h2 id="open">Settled, and still open</h2>
-    <div class="two">
-      <div>
-        <h3>Settled</h3>
-        <ul class="rules">
-          <li>The grammar: <code>search=</code> on templates and on <code>fn=ls|find</code> listings.</li>
-          <li>The match rule, folding and limits.</li>
-          <li>Search narrows rows; it never changes their shape or order.</li>
-          <li>Stores refuse it unless a search layer stands in front.</li>
-          <li>A refused locator answers 400 over HTTP; a miss answers empty. A node that wants the two to read the same maps the refusal at its door.</li>
-        </ul>
-      </div>
-      <div>
-        <h3>Open</h3>
-        <ul class="rules">
-          <li>Release: b3nd-save <code>./search</code>, and the b3nd-move fixes it leans on.</li>
-          <li>Ranking: the floor is exact match in URI order. A ranked answer would be a declared extension whose rows must equal the floor's, in any order.</li>
-          <li>Bytes in listings over gRPC, WebSocket and NDJSON.</li>
-          <li>Cloudflare D1, untested.</li>
-          <li>Postings that write in blocks.</li>
-          <li>A finished engine fill reads its whole head again if rerun.</li>
-        </ul>
-      </div>
+  <!-- ===================================================== follow -->
+  <section aria-labelledby="follow">
+    <h2 id="follow">The index follows the store</h2>
+    <p class="fine after-h2">Writers write to the store and nothing else. A follower observes the store, reads what changed and hands it to the index, so a write is findable moments later, not at once. That lag is accepted, and it is reported: a follower says how many changes are pending and how long the oldest has waited. The other way, indexing on the write path, makes every write wait for the index and lets an index outage reach the writer.</p>
+    <pre class="code">&lt;prefix&gt;**                  live, from whenever the supplier listens
+&lt;prefix&gt;**?cursor=&lt;token&gt;   every change after the token, then live
+&lt;prefix&gt;**?cursor=          live from now, and say where now is</pre>
+    <p class="fine">Observe is the protocol, and there is more than one way to supply it. A supplier that can resume ends each batch with a resume point. One that cannot refuses a cursor out loud, so an observer falls back to sweeping knowingly, never by accident.</p>
+    <div class="table-wrap">
+    <table class="nodes-table wide">
+      <thead><tr><th scope="col">what supplies observe</th><th scope="col">sees</th><th scope="col">rows read to restart</th><th scope="col">write to index, p50</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">the store's own client</th><td>writes through that client only</td><td>16,580 (the whole prefix)</td><td>0.1 ms</td></tr>
+        <tr><th scope="row">a change journal, woken on commit</th><td>every writer on the database</td><td>180 (what changed)</td><td>2.1 ms</td></tr>
+        <tr><th scope="row">a change journal, polled each 100 ms</th><td>every writer on the database</td><td>180</td><td>52 ms</td></tr>
+        <tr><th scope="row">a sweep: list and compare, each 1,000 ms</th><td>every writer, anywhere</td><td>about 66,000</td><td>691 ms</td></tr>
+        <tr><th scope="row">a Postgres replication slot</th><td>every commit, plain SQL too</td><td>188</td><td>54 ms</td></tr>
+      </tbody>
+    </table>
     </div>
+    <p class="fine small">SQLite on a laptop and Postgres 16 in a local container, 16,000 records, 100 changes made while the follower was stopped. Changes missed: 0, in every run of every supplier, after restarts and bursts. The laptop carried other work and times moved by up to 2 times between runs; the row counts do not depend on load.</p>
+  </section>
+
+  <!-- ===================================================== topology -->
+  <section aria-labelledby="topology">
+    <h2 id="topology">Topology is routing</h2>
+    <p class="fine after-h2">A rig routes each locator by its URL to the node that holds the data, and each write to every node whose pattern accepts it. Nodes can be shared or split: one for everything, one per application, one per engine, or shards by a hash of the place. No layout has code per application; the rule is URI patterns.</p>
+
+    <h3 class="sub">Moving data between live nodes</h3>
+    <ol class="stack moves">
+      <li><span class="who">write to both</span><span class="does">The new node's patterns join the routes after the old node's. Reads still go to the old node; every write and every removal goes to both.</span></li>
+      <li><span class="who">copy</span><span class="does">The prefix is read from the old node in pages. Each page is sent to the new node and read back from it before the next page goes.</span></li>
+      <li><span class="who">compare</span><span class="does">Both nodes are paged, and wherever they differ the old node's version is set. Passes repeat until one reads both sides equal and the new node's index is in step.</span></li>
+      <li><span class="who">switch</span><span class="does">The old node's patterns lose the prefix, and the rig rereads its routes.</span></li>
+      <li><span class="who">retire</span><span class="does">The old copy is removed inside the old node's own process. It is never a delete over HTTP: the wire carries none.</span></li>
+    </ol>
+    <p class="fine"><code>receive</code> promises nothing about settlement. A sender that needs to know confirms with <code>read</code> or <code>observe</code>, and every step above confirms what it sent by reading it back.</p>
+  </section>
+
+  <!-- ===================================================== measured -->
+  <section aria-labelledby="measured">
+    <h2 id="measured">What was measured</h2>
+    <p class="fine after-h2">A bench ran two architectures side by side on timers, over HTTP on one laptop with 8 cores: typists, writers and freshness probes against the same data. One is a b3nd node with declarations, a door and a follower per index. The other, the control, is a custom backend per application with its own FTS5 table. Every process and container shared the laptop, often under other load, so these numbers compare the rows of one table with each other. They are not deployment numbers.</p>
+
+    <h3 class="sub">One read per settled keystroke</h3>
+    <div class="table-wrap">
+    <table class="nodes-table wide">
+      <thead><tr><th scope="col">133,500 records, local</th><th scope="col">end to end, p50 / p95</th><th scope="col">write to findable, p50 / p95</th><th scope="col">received</th><th scope="col">requests</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">control: a backend per application</th><td>7.0 / 78 ms</td><td>0.7 / 14 ms</td><td>12.5 KB</td><td>32</td></tr>
+        <tr><th scope="row">b3nd, SQLite FTS5</th><td>13 / 96 ms</td><td>1.4 / 14 ms</td><td>18.0 KB</td><td>1</td></tr>
+        <tr><th scope="row">b3nd, Elasticsearch</th><td>22 / 211 ms</td><td>645 / 1,064 ms</td><td>16.9 KB</td><td>1</td></tr>
+        <tr><th scope="row">b3nd, Neo4j</th><td>28 / 242 ms</td><td>37 / 274 ms</td><td>18.0 KB</td><td>1</td></tr>
+        <tr><th scope="row">no search: list everything, match in the client</th><td>52 / 341 ms</td><td>1.8 / 76 ms</td><td>1.6 MB</td><td>1</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="fine small">Round 5 of the bench, one run at this size. Every b3nd engine answered exactly, 6,790 of 6,790 targets, and so did the control. The b3nd node is slower per keystroke than the control, which answers each application from its own process in parallel. Elasticsearch ran with <code>refresh: false</code>, which trades about a second of findability for less engine CPU. Requests are the mean per keystroke, counted in round 1: the control sends one per application and place, 16 for a typical reach and 80 for the widest.</p>
+
+    <h3 class="sub">When something fails</h3>
+    <div class="table-wrap">
+    <table class="nodes-table wide">
+      <thead><tr><th scope="col">keystrokes in a 15 s window, local</th><th scope="col">complete</th><th scope="col">partial</th><th scope="col">blank</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">control: one application's backend killed</th><td>3</td><td>18</td><td>0</td></tr>
+        <tr><th scope="row">b3nd: the engine behind one application paused, others routed elsewhere</th><td>6</td><td>15</td><td>0</td></tr>
+        <tr><th scope="row">b3nd: the only engine of a node paused</th><td>7</td><td>0</td><td>15</td></tr>
+        <tr><th scope="row">b3nd: the node itself killed</th><td>6</td><td>0</td><td>17</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="fine small">At 133,500 records; the second row is from round 3, the others from round 5. A search waiting on a paused engine is refused at its deadline, 2 s here, and the other slots answer. A dead node still blanks every read it is part of.</p>
+
+    <h3 class="sub">Moving a prefix under load</h3>
+    <div class="table-wrap">
+    <table class="nodes-table wide">
+      <thead><tr><th scope="col">move, local, 3 runs each</th><th scope="col">outputs moved</th><th scope="col">whole move, median (range)</th><th scope="col">records lost</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">one application off a shared node</th><td>9,513</td><td>22 s (14 to 38)</td><td>0</td></tr>
+        <tr><th scope="row">two shards grow to four</th><td>28,332</td><td>32 s (22 to 60)</td><td>0</td></tr>
+        <tr><th scope="row">the same two, five times the data</th><td>47,257 · 95,886</td><td>39 s (39 to 71) · 92 s (55 to 147)</td><td>0 · 0</td></tr>
+        <tr><th scope="row">control: copy, switch, then catch up</th><td>9,514 · 28,431</td><td>21 s · 31 s</td><td>13 · 25</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="fine small">Every move made by the five steps above lost nothing and left nothing on the old node, and every answer through the rig stayed exact before, during and after. The control lost records in every run. While a move ran, p95 for readers on the moving nodes rose 3 to 6 times.</p>
+
+    <h3 class="sub">FTS5 inside a Durable Object</h3>
+    <div class="table-wrap">
+    <table class="nodes-table wide">
+      <thead><tr><th scope="col">per keystroke, 20 places, local workerd</th><th scope="col">rows read</th><th scope="col">bytes answered</th><th scope="col">p50 / p95</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">8,000 records: list and match</th><td>8,020</td><td>2.5 MB</td><td>275 / 1,646 ms</td></tr>
+        <tr><th scope="row">8,000 records: FTS5 with prefix lists</th><td>1,320</td><td>19.7 KB</td><td>10 / 29 ms</td></tr>
+        <tr><th scope="row">40,000 records: list and match</th><td>40,020</td><td>12.7 MB</td><td>363 / 505 ms</td></tr>
+        <tr><th scope="row">40,000 records: FTS5 with prefix lists</th><td>3,984</td><td>20.3 KB</td><td>8 / 32 ms</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="fine small">Median of 3 runs in a local <code>workerd</code> process, not on the deployed service. Load rose during the first row's run. The search conformance suite passes inside the object. Records, journal, follower and index together write 10 rows per new record, against 3 for the record alone.</p>
+  </section>
+
+  <!-- ===================================================== unproven -->
+  <section aria-labelledby="unproven">
+    <h2 id="unproven">Not proven yet</h2>
+    <ul class="rules">
+      <li>Nothing here is released. The search module, declarations, the observe suppliers, the Durable Object node and nested frames are on branches.</li>
+      <li>Nothing was measured on a deployed service. Every figure is from one laptop, with processes and containers sharing it.</li>
+      <li>FTS5 in a deployed Durable Object: only the platform's documentation and local <code>workerd</code> say it works. Whether a deployed object's clock moves during SQL, and so whether a deadline ever cuts a search there, is not known. Cold starts, eviction and memory there are not measured.</li>
+      <li>Cloudflare D1 is untested.</li>
+      <li>A node that cannot be reached still fails the whole read behind a rig, which waits on every route. Turning a dead route into refusals in its slots is a change to b3nd-core that these measures did not include.</li>
+      <li>Following a store from another process was measured with journals and a replication slot, on SQLite and Postgres only. Stores with no unit across keys, such as files and S3, can only be swept.</li>
+      <li>The route switch of a move went through the bench's own endpoint, not a b3nd one. Mutable URIs carry no version, so a catch-up after the switch is not safe.</li>
+      <li>A ranked search cannot stop early: every match in scope is read before the first row. <code>recent</code> is refused on FTS5, and both orders on postings.</li>
+      <li>One index per tenant, and index states that survive a restart, are not built. A follower that drives a fill is described and not tested.</li>
+    </ul>
   </section>
 
   <section aria-labelledby="agents">
     <h2 id="agents">For agents</h2>
     <ul class="agents">
-      <li><a href="/search/search.md">/search/search.md</a><span>This page as markdown: the grammar, the rule, the numbers.</span></li>
-      <li><a href="/search/core.js">/search/core.js</a><span>The locator reader and match rule this page runs, a port of the library's.</span></li>
+      <li><a href="/search/search.md">/search/search.md</a><span>This page as markdown: the contract, the owners, the refusals, the numbers.</span></li>
+      <li><a href="/search/core.js">/search/core.js</a><span>The contract as code: the locator reader, the match rule, the orders, declarations and refusals. A port of the library's, with no dependencies beyond the site's template reader.</span></li>
+      <li><a href="/learn/run/?rung=find">/learn/run/?rung=find</a><span>The Find rung of the ladder: these calls, run against a node in your browser.</span></li>
     </ul>
   </section>
 </main>

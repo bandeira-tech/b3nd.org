@@ -1,6 +1,9 @@
 // search.js: the /search page. Everything it shows is computed by core.js,
-// the same rule the library runs.
-import { compareUris, fold, hits, literalScope, matchesWords, parseSearch, readLocator, words } from "/search/core.js";
+// the same contract the node in /learn's pages answers by.
+import {
+  compareUris, declarationHash, fold, hits, indexAsked, isSearchRefusal, literalScope, matchesWords, parseSearch,
+  readLocator, searchNode, withIndex, words,
+} from "/search/core.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -16,18 +19,22 @@ $("theme").addEventListener("click", () => {
   drawCharts();
 });
 
-/* ---------------------------------------------------------------- corpus */
+/* ---------------------------------------------------------------- the records */
+// Forty records in two orgs. A payload is { text, at }; a sealed one is bytes
+// the node cannot read, so it has no text here and is never found.
 const A = "mutable://app/orgs/";
 const SEALED = null;
+const sealedBytes = () => new Uint8Array([0xff, 0x9c, 0x00, 0xd8, 0x41, 0xfe]);
+const day = (n) => `2026-11-${String(n).padStart(2, "0")}`;
 const corpus = [
-  ["o/u1/notes/1", "Roof repair quote from Rafael"],
+  ["o/u1/notes/1", "Roof repair quote from Rafael, second visit", 3],
   ["o/u1/notes/2", "Presupuesto de la cocina: azulejos y fregadero"],
-  ["o/u1/notes/3", "Call José about the roof gutter"],
+  ["o/u1/notes/3", "Call José about the roof gutter", 21],
   ["o/u1/notes/4", "Reunião às 14h com a equipe"],
   ["o/u1/notes/5", "Grocery list: café, pão, leite"],
   ["o/u1/notes/6", "Ideas for the garden in spring"],
   ["o/u1/notes/7", SEALED],
-  ["o/u1/notes/8", "Rooftop dinner photos to sort"],
+  ["o/u1/notes/8", "Rooftop dinner photos to sort", 12],
   ["o/u1/files/1", "roof-plan.pdf, a drawing of the roof"],
   ["o/u1/files/2", "kitchen-budget.xlsx, presupuesto revisado"],
   ["o/u1/files/3", "garden-photo.jpg"],
@@ -60,27 +67,40 @@ const corpus = [
   ["p/u4/notes/2", "José to bring the ladder for the roof"],
   ["p/u4/notes/3", SEALED],
   ["p/u4/files/1", "ladder-receipt.pdf"],
-].map(([tail, text]) => ({ uri: A + tail, text, words: text === null ? [] : words(text) }))
-  .sort((a, b) => compareUris(a.uri, b.uri));
+].map(([tail, text, at], i) => ({
+  uri: A + tail,
+  text,
+  payload: text === null ? sealedBytes() : { text, at: day(at ?? 1 + (i * 11) % 28) },
+})).sort((a, b) => compareUris(a.uri, b.uri));
 
-/** The rows a search locator answers, as the contract says, plus what it read. */
-function answer(loc) {
-  const s = readLocator(loc);
-  const inside = corpus.filter((r) => r.uri.startsWith(s.scope) && s.inScope(r.uri));
-  const matched = inside.filter((r) => r.text !== null && matchesWords(r.words, s.search));
-  const after = s.cursor === undefined ? matched : matched.filter((r) => compareUris(r.uri, s.cursor) > 0);
-  const page = s.limit === undefined ? after : after.slice(0, s.limit);
-  const rows = page.map((r) => (s.rows === "uris" ? r.uri : [r.uri, { text: r.text }]));
-  if (s.limit !== undefined) {
-    const last = page.length ? page[page.length - 1].uri : null;
-    const mark = loc.indexOf("?");
-    const params = new URLSearchParams(loc.slice(mark + 1));
-    if (last !== null) params.set("cursor", last); else params.delete("cursor");
-    const next = last !== null && after.length > s.limit ? last : null;
-    rows.push([`${loc.slice(0, mark)}?${params}`, { next }]);
-  }
-  return { s, inside, matched, page, rows };
-}
+/* ---------------------------------------------------------------- the node */
+// What each app expects indexed, as data. The node runs them without knowing
+// what a note is.
+const DECLARATIONS = [
+  { name: "notes", version: 1, covers: ["mutable://app/orgs/{org}/{account}/notes/{id}"], text: ["/text"], time: ["/at"] },
+  { name: "files", version: 1, covers: ["mutable://app/orgs/{org}/{account}/files/{id}"], text: ["/text"] },
+  {
+    name: "board",
+    version: 1,
+    covers: ["mutable://app/orgs/{org}/shared/{id}", "mutable://app/orgs/{org}/{from}/shared/{account}/{id}"],
+    text: ["/text"],
+  },
+];
+
+// The search side of this page's node: the declarations above, and behind
+// them a scan under the page's own reading of a payload, for a search that
+// names no index. A node that serves declarations is better mounted to
+// refuse those ("refuse"); this one passes them so the bare contract shows.
+const node = searchNode({
+  records: (scope) => corpus.filter((r) => r.uri.startsWith(scope)).map((r) => [r.uri, r.payload]),
+  declarations: DECLARATIONS,
+  decoders: {},
+  unnamed: "pass",
+  behind: {
+    textOf: (_uri, payload) => (typeof payload?.text === "string" ? payload.text : null),
+    timeOf: (_uri, payload) => (typeof payload?.at === "string" ? Date.parse(`${payload.at}T00:00Z`) : null),
+  },
+});
 
 /* ---------------------------------------------------------------- the door */
 // The key "u1": the roots it may read. A door judges any read by its literal prefix.
@@ -94,12 +114,16 @@ const door = (loc) => {
 const PRESETS = [
   ["a page of records", A + "o/u1/notes/{id}?search=roof&limit=2&format=records"],
   ["everything under u1", A + "o/u1/**?fn=find&search=pres&format=uris"],
+  ["by relevance", A + "o/u1/notes/{id}?search=roof&x-order=relevance"],
+  ["newest first, paged", A + "o/u1/notes/{id}?search=roof&x-order=recent&limit=2"],
+  ["names its index", A + "o/u1/notes/{id}?search=roof&limit=2&x-search.index=notes@1"],
+  ["an index not served", A + "o/u1/notes/{id}?search=roof&x-search.index=notes@2"],
   ["a hole where the owner goes", A + "o/{account}/notes/{id}?search=roof"],
-  ["u1* reaches u10", A + "o/u1*/notes/*?fn=ls&search=roof"],
+  ["u1* reaches u10", A + "o/u1*/**?fn=find&search=roof&format=uris"],
   ["an empty search", A + "o/u1/notes/{id}?search="],
   ["nine words", A + "o/u1/notes/{id}?search=a b c d e f g h i"],
   ["sorted", A + "o/u1/notes/{id}?search=roof&sortBy=uri"],
-  ["a single record", A + "o/u1/notes/1?search=roof"],
+  ["an order nobody declared", A + "o/u1/notes/{id}?search=roof&x-order=newest"],
 ];
 const loc = $("loc");
 const presets = $("presets");
@@ -131,44 +155,74 @@ function sheetRow(dt, dd, cls = "") {
   return `<dt>${dt}</dt><dd class="${cls}">${dd}</dd>`;
 }
 
+const ORDERS = {
+  relevance: "<code>x-order=relevance</code>: whole words first, then the shorter record",
+  recent: "<code>x-order=recent</code>: latest first, by the time the record's own payload says",
+};
+
+/** What the lab shows for a locator the node took: the sheet under the URL. */
+function sheet(value, s, index) {
+  const admitted = door(value);
+  return sheetRow("walls", `<code>${esc(s.scope)}</code>`, "mono") +
+    sheetRow("holes", s.kind === "template"
+      ? (s.holes.length ? s.holes.map((h) => `<code>{${esc(h)}}</code>`).join(" ") : "none")
+      : `<code>${esc(s.path.slice(s.scope.length) || "(direct children)")}</code> listing`) +
+    sheetRow("words", s.search.terms.map((t) => `<code class="term">${esc(t)}</code>`).join(" ")) +
+    sheetRow("order", s.order === null ? "URI order, the floor every node gives" : ORDERS[s.order]) +
+    sheetRow("index", index === null
+      ? "none named: this node passes it to a scan, which reads each payload's <code>text</code>"
+      : `<code>${esc(index)}</code>, served: answered under that declaration and no other`) +
+    sheetRow("answers", s.rows === "uris" ? "URIs" : "rows, <code>[uri, payload]</code>") +
+    sheetRow("page", s.limit === undefined ? "all of it" : `${s.limit}${s.cursor ? `, after <code>${esc(s.cursor)}</code>` : ""}, then a cursor slot`) +
+    sheetRow("door, key u1", admitted
+      ? `admits: under <code>${esc(admitted)}</code>`
+      : `<span class="no">answers nothing: <code>${esc(s.scope)}</code> is under no root this key reads</span>`);
+}
+
 function run() {
   const value = loc.value.trim();
   $("parts").innerHTML = parts(value);
   const verdict = $("verdict");
   let result;
   try {
-    result = answer(value);
+    result = node.explain(value);
   } catch (e) {
     $("sheet").innerHTML = sheetRow("walls", `<code>${esc(literalScope(value))}</code>`, "mono");
     verdict.dataset.ok = "false";
-    verdict.innerHTML = `<b>refused · 400 INVALID_URI</b><span>${esc(e.message)}</span>`;
+    verdict.innerHTML = `<b>refused, the whole read · 400 INVALID_URI</b><span>${esc(e.message)}</span>`;
     drawField(null);
     $("answer").textContent = "400 INVALID_URI";
-    $("counts").innerHTML = `<span>nothing read: a refused locator never reaches a record</span>`;
+    $("counts").innerHTML = `<span>nothing read: a locator outside the contract never reaches a record</span>`;
     return;
   }
-  const { s, inside, matched, rows } = result;
-  const admitted = door(value);
-  $("sheet").innerHTML =
-    sheetRow("walls", `<code>${esc(s.scope)}</code>`, "mono") +
-    sheetRow("holes", s.kind === "template"
-      ? (s.holes.length ? s.holes.map((h) => `<code>{${esc(h)}}</code>`).join(" ") : "none")
-      : `<code>${esc(s.path.slice(s.scope.length) || "(direct children)")}</code> listing`) +
-    sheetRow("words", s.search.terms.map((t) => `<code class="term">${esc(t)}</code>`).join(" ")) +
-    sheetRow("answers", s.rows === "uris" ? "URIs" : "rows, <code>[uri, payload]</code>") +
-    sheetRow("page", s.limit === undefined ? "all of it" : `${s.limit}${s.cursor ? `, after <code>${esc(s.cursor)}</code>` : ""}, then a cursor slot`) +
-    sheetRow("door, key u1", admitted
-      ? `admits: under <code>${esc(admitted)}</code>`
-      : `<span class="no">refuses: <code>${esc(s.scope)}</code> is not under a root this key reads</span>`);
+  if (isSearchRefusal(result.payload)) {
+    // A well-formed search this node cannot answer now: refused in its own slot.
+    let asked = null;
+    try { asked = readLocator(withIndex(value, null)); } catch { /* the sheet shows the walls only */ }
+    const { code, message } = result.payload.refused;
+    $("sheet").innerHTML = (asked ? sheetRow("walls", `<code>${esc(asked.scope)}</code>`, "mono") +
+      sheetRow("words", asked.search.terms.map((t) => `<code class="term">${esc(t)}</code>`).join(" ")) : "") +
+      sheetRow("index", `<span class="no"><code>${esc(indexAsked(value) ?? "")}</code>, not served here</span>`);
+    verdict.dataset.ok = "false";
+    verdict.innerHTML = `<b>refused in its own slot · ${esc(code)}</b><span>${esc(message)}. The other locators of the same read still answer.</span>`;
+    drawField(null);
+    $("answer").textContent = JSON.stringify(result.payload, null, 2);
+    $("counts").innerHTML = `<span>nothing read: the refusal is the slot's whole payload, one <code>200</code> over HTTP</span>`;
+    return;
+  }
+  const { asked: s, inside, matched, payload, index } = result;
+  $("sheet").innerHTML = sheet(value, s, index);
   verdict.dataset.ok = "true";
   verdict.innerHTML = `<b>accepted</b><span>${matched.length} of ${inside.length} records inside the walls match.</span>`;
   drawField(result);
-  $("answer").textContent = formatAnswer(rows);
+  $("answer").textContent = formatAnswer(payload);
   $("counts").innerHTML =
     `<span><b>${inside.length}</b> inside the walls</span>` +
     `<span><b>${inside.length}</b> a scan reads</span>` +
     `<span><b>${matched.length}</b> match</span>` +
-    `<span><b>${Math.min(matched.length, (s.limit ?? Infinity) + 1)}</b> an index reads, about</span>`;
+    (s.order === null
+      ? `<span><b>${Math.min(matched.length, (s.limit ?? Infinity) + 1)}</b> an index reads, about</span>`
+      : `<span><b>${matched.length}</b> an index reads: a ranked search reads every match before its first row</span>`);
 }
 
 function formatAnswer(rows) {
@@ -204,8 +258,8 @@ for (const [space, records] of groups) {
   field.append(g);
 }
 function drawField(result) {
-  const inside = new Set(result ? result.inside.map((r) => r.uri) : []);
-  const hit = new Set(result ? result.matched.map((r) => r.uri) : []);
+  const inside = new Set(result ? result.inside : []);
+  const hit = new Set(result ? result.matched : []);
   for (const li of field.querySelectorAll(".cell")) {
     const u = li.dataset.uri;
     const state = hit.has(u) ? "hit" : inside.has(u) ? "in" : "out";
@@ -214,22 +268,30 @@ function drawField(result) {
   }
 }
 
+/* ---------------------------------------------------------------- the declaration */
+const shown = DECLARATIONS[0];
+$("decl").textContent = JSON.stringify(shown, null, 2).replace(/\[\n\s+("[^"\n]*")\n\s+\]/g, "[$1]");
+declarationHash(shown).then((hash) => { $("decl-hash").textContent = hash; });
+$("node-says").textContent = node.details().search;
+
 /* ---------------------------------------------------------------- omnibar */
+// What the key holds: a search locator with its holes bound, and the index it names.
 const GRANTS = [
-  { app: "notes", declared: "mutable://app/orgs/{org}/{account}/notes/{id}", bound: A + "o/u1/notes/{id}", on: true },
-  { app: "files", declared: "mutable://app/orgs/{org}/{account}/files/{id}", bound: A + "o/u1/files/{id}", on: true },
-  { app: "org board", declared: "mutable://app/orgs/{org}/shared/{id}", bound: A + "o/shared/{id}", on: true },
-  { app: "shared with her", declared: "mutable://app/orgs/{org}/{from}/shared/{account}/{id}", bound: A + "o/u2/shared/u1/{id}", on: true },
-  { app: "notes, second org", declared: "mutable://app/orgs/{org}/{account}/notes/{id}", bound: A + "p/u1/notes/{id}", on: true },
-  { app: "u2's notes", declared: "not granted to this key", bound: A + "o/u2/notes/{id}", on: false, forged: true },
+  { app: "notes", declared: "mutable://app/orgs/{org}/{account}/notes/{id}", bound: A + "o/u1/notes/{id}", index: "notes@1", on: true },
+  { app: "files", declared: "mutable://app/orgs/{org}/{account}/files/{id}", bound: A + "o/u1/files/{id}", index: "files@1", on: true },
+  { app: "org board", declared: "mutable://app/orgs/{org}/shared/{id}", bound: A + "o/shared/{id}", index: "board@1", on: true },
+  { app: "shared with her", declared: "mutable://app/orgs/{org}/{from}/shared/{account}/{id}", bound: A + "o/u2/shared/u1/{id}", index: "board@1", on: true },
+  { app: "notes, second org", declared: "mutable://app/orgs/{org}/{account}/notes/{id}", bound: A + "p/u1/notes/{id}", index: "notes@1", on: true },
+  { app: "tasks", declared: "mutable://app/orgs/{org}/{account}/tasks/{id}", bound: A + "o/u1/tasks/{id}", index: "tasks@1", on: true, note: "an app whose index this node does not serve" },
+  { app: "u2's notes", declared: "", bound: A + "o/u2/notes/{id}", index: "notes@1", on: false, forged: true, note: "a locator this key was never granted; try it" },
 ];
 const grantsEl = $("grants");
 GRANTS.forEach((g, i) => {
   const label = document.createElement("label");
   label.className = g.forged ? "grant forged" : "grant";
   label.innerHTML = `<input type="checkbox" ${g.on ? "checked" : ""} data-i="${i}">` +
-    `<span><b>${esc(g.app)}</b><code>${esc(g.bound.slice(A.length))}</code>` +
-    `<small>${g.forged ? "a locator this key was never granted; try it" : `declared <code>${esc(g.declared.replace("mutable://app/", ""))}</code>`}</small></span>`;
+    `<span><b>${esc(g.app)}</b><code>${esc(g.bound.slice(A.length))} · ${esc(g.index)}</code>` +
+    `<small>${g.note ? esc(g.note) : `declared <code>${esc(g.declared.replace("mutable://app/", ""))}</code>`}</small></span>`;
   label.querySelector("input").addEventListener("change", (e) => { g.on = e.target.checked; omni(); });
   grantsEl.append(label);
 });
@@ -246,33 +308,42 @@ function snippet(text, search) {
 function omni() {
   const q = $("omni-q").value;
   const on = GRANTS.filter((g) => g.on);
-  const locs = on.map((g) => `${g.bound}?search=${encodeURIComponent(q).replace(/%20/g, "+")}&limit=3&format=records`);
+  const locs = on.map((g) => `${g.bound}?search=${encodeURIComponent(q).replace(/%20/g, "+")}&limit=3&format=records&x-search.index=${g.index}`);
   $("omni-call").textContent = on.length
-    ? "node.read([\n" + locs.map((l) => `  "${l.slice(A.length - "mutable://app/orgs/".length)}"`).join(",\n") + "\n])"
+    ? "node.read([\n" + locs.map((l) => `  "${l}"`).join(",\n") + "\n])"
     : "node.read([])";
   let search;
   try { search = parseSearch(q); } catch (e) {
-    $("omni-out").innerHTML = `<p class="omni-empty">${esc(e.message)}. Every locator would answer 400.</p>`;
+    $("omni-out").innerHTML = `<p class="omni-empty">${esc(e.message)}. That is the caller's grammar: the whole read is refused, 400.</p>`;
     return;
   }
+  let refusals = 0;
   const out = on.map((g, i) => {
     const l = locs[i];
     if (!door(l)) {
-      return `<div class="group refused"><h4>${esc(g.app)}<span>403 at the door</span></h4>` +
-        `<p>Its walls, <code>${esc(literalScope(l).slice(A.length))}</code>, are under no root of this key. The search node never sees it.</p></div>`;
+      return `<div class="group walled"><h4>${esc(g.app)}<span>nothing</span></h4>` +
+        `<p>The door answered this one itself, with nothing: its walls, <code>${esc(literalScope(l).slice(A.length))}</code>, are under no root of this key. To the reader a wall and a miss are the same. The search node never saw it.</p></div>`;
     }
-    const { rows, matched } = answer(l);
-    const slot = rows[rows.length - 1];
-    const found = rows.slice(0, -1);
+    const { payload: slot, matched } = node.explain(l);
+    if (isSearchRefusal(slot)) {
+      refusals++;
+      return `<div class="group refused"><h4>${esc(g.app)}<span>refused · ${esc(slot.refused.code)}</span></h4>` +
+        `<p>${esc(slot.refused.message)}.</p></div>`;
+    }
+    const cursor = slot[slot.length - 1];
+    const found = slot.slice(0, -1);
     const items = found.map(([uri, p]) => {
       const html = esc(snippet(p.text, search)).replace(/\u0000/g, "<mark>").replace(/\u0001/g, "</mark>");
       return `<li><span class="o-text">${html}</span><code>${esc(uri.slice(A.length))}</code></li>`;
     }).join("");
-    const more = slot[1].next ? `<p class="more">${matched.length - found.length} more · next page from the cursor slot</p>` : "";
+    const more = cursor[1].next ? `<p class="more">${matched.length - found.length} more · the next page is the locator in the cursor slot</p>` : "";
     return `<div class="group"><h4>${esc(g.app)}<span>${matched.length ? `${matched.length} found` : "nothing found"}</span></h4>` +
       (items ? `<ul>${items}</ul>` : "") + more + `</div>`;
   });
-  $("omni-out").innerHTML = out.join("") || `<p class="omni-empty">This key grants nothing, so the omnibar asks nothing.</p>`;
+  const answered = on.length - refusals;
+  $("omni-out").innerHTML = (on.length
+    ? `<p class="omni-sum">One read, ${on.length} ${on.length === 1 ? "slot" : "slots"}: ${answered} answered${refusals ? `, ${refusals} refused in ${refusals === 1 ? "its" : "their"} own ${refusals === 1 ? "slot" : "slots"}` : ""}.</p>`
+    : "") + (out.join("") || `<p class="omni-empty">This key grants nothing, so the omnibar asks nothing.</p>`);
 }
 
 /* ---------------------------------------------------------------- fold */

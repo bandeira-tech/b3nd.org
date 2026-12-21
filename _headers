@@ -23,3 +23,8 @@
 # /learn is filled in passes; its pages, scripts and manifest change often
 /learn/*
   Cache-Control: no-cache, must-revalidate
+
+# /search explains the search contract, and its core.js is the one the node
+# in /learn's pages answers by: keep the two fresh together
+/search/*
+  Cache-Control: no-cache, must-revalidate
