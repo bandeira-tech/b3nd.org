@@ -11,6 +11,7 @@ status()                  -> what the node is and what it serves
 ```
 An output is `[uri, payload]`. Payloads are bytes; an application that speaks JSON encodes once at its own edge. A miss on `read` is a payload of `null`, not an error. There is no delete: removal is an agreement between a caller and a node, sent through `receive`.
 Listing is a locator: `<prefix>/?fn=ls&format=uris` (direct children) or `?fn=find&format=uris` (everything under the prefix).
+A search is a locator too, on a node that says in its status that it answers one: `<template or listing>?search=<words>&limit=N`. A node that does not refuses the parameter. The architecture is at https://b3nd.org/search/ (text form: https://b3nd.org/search/search.md); it is on branches of the b3nd packages and not released.
 
 ## Where things live
 A name belongs to a type of node, never to a lesson. Every lesson is one page and runs on whichever node the page's rig is connected to. A node is named `<interface>-<backend>-<env>` and, when it is on the network, answers at `https://<interface>-<backend>-<env>.b3nd.org`.
@@ -29,9 +30,32 @@ A node that lives in the page you are reading. Nothing leaves your device. It ex
 - payloads: bytes
 - runs on: your browser tab
 - stores in: localStorage
-- built from: one file, no b3nd package
+- built from: two files, no b3nd package: the node, and the search contract it answers by
 - source: /learn/lib/local-pin.js
 - limits: What your browser allows a site to store, usually about 5 MB.
+- search: The page hands this node an index declaration when it mounts it: which of the lesson pages' records are found, which fields are their text and which is their time. The node answers ?search= by reading every record under the locator's prefix; it keeps no index. A search that names no index is answered under the one below.
+
+```json
+{
+  "name": "learn.kept",
+  "version": 1,
+  "covers": [
+    "mutable://open/learn/{space}/moments/{id}",
+    "mutable://open/learn/{space}/notes/{id}",
+    "mutable://open/learn/{space}/cards/{id}",
+    "mutable://open/learn/{space}/log/{day}/{id}"
+  ],
+  "text": [
+    "/text",
+    "/title",
+    "/body",
+    "/what"
+  ],
+  "time": [
+    "/at"
+  ]
+}
+```
 
 ### `bytes-cf-d1` (D1 node)
 A node written from the protocol text alone. Besides storing, it enforces behaviours by scheme: write-once, an agreed way to take an output back, and play-money payment.
@@ -123,17 +147,17 @@ Record events over time; read them back by day.
 
 1. Log something, with its time in the address
 ```
-receive([["mutable://open/learn/<space>/log/2026-12-18/<time>", bytes({ what, at })]])
+receive([["mutable://open/learn/<space>/log/2026-12-21/<time>", bytes({ what, at })]])
 ```
 
 2. Add three sample entries from earlier days
 ```
-receive([["…/log/2026-12-17/…", …], ["…/log/2026-12-16/…", …], ["…/log/2026-12-16/…", …]])
+receive([["…/log/2026-12-20/…", …], ["…/log/2026-12-19/…", …], ["…/log/2026-12-19/…", …]])
 ```
 
 3. Read one day
 ```
-read(["mutable://open/learn/<space>/log/2026-12-18/?fn=ls&format=uris"])
+read(["mutable://open/learn/<space>/log/2026-12-21/?fn=ls&format=uris"])
 ```
 
 4. Read everything, in order
@@ -143,7 +167,7 @@ read(["mutable://open/learn/<space>/log/{day}/{entry}"])
 
 5. Write an entry that cannot be rewritten
 ```
-receive([["immutable://open/learn/<space>/log/2026-12-18/<time>", …]])  // twice
+receive([["immutable://open/learn/<space>/log/2026-12-21/<time>", …]])  // twice
 ```
 
 ### 4. Keep
@@ -169,7 +193,44 @@ read([card])  →  read(card.refs)
 read(["mutable://open/learn/<space>/refs/<hash of moment>/?fn=ls&format=uris"])
 ```
 
-### 5. Curate
+### 5. Find
+Find what you kept by asking for it.
+- people: Once enough is kept, nobody remembers where they put it. People stop browsing and start asking: a word from the note, half a name.
+- sold today as: Search boxes, command bars, desktop search, and the search engines companies run beside their databases.
+- on b3nd: A search is a read with words in the address; there is no search endpoint and no query language. A record is found when every word asked starts one of its words, case and accents aside. The application says which fields are a record's text, in a declaration the node is given. A node that does not answer searches refuses the words; it never hands back everything.
+- a node must offer: `mutable://`, `?search=`
+- more: https://b3nd.org/search/ (Search in b3nd: the contract, who owns what, and what was measured)
+
+1. Write four notes to look through
+```
+receive([["mutable://open/learn/<space>/notes/1", bytes({ text, at })], … three more])
+```
+
+2. Find a note by the start of two words
+```
+read(["mutable://open/learn/<space>/notes/{id}?search=<words>"])  →  read(uris)
+```
+
+3. Take the answer a page at a time
+```
+read(["mutable://open/learn/<space>/**?fn=find&search=roof&limit=2&format=uris"])  →  read([the locator in its last slot])
+```
+
+4. Ask for the same notes in another order
+```
+read(["mutable://open/learn/<space>/notes/{id}?search=roof",
+      "mutable://open/learn/<space>/notes/{id}?search=roof&x-order=relevance",
+      "mutable://open/learn/<space>/notes/{id}?search=roof&x-order=recent"])
+```
+
+5. Ask for what it cannot answer
+```
+read(["mutable://open/learn/<space>/notes/{id}?search=roof",
+      "mutable://open/learn/<space>/notes/{id}?search=roof&x-search.index=learn.kept@2"])
+read(["mutable://open/learn/<space>/notes/{id}?search="])
+```
+
+### 6. Curate
 Choose, order and name what matters.
 - people: With enough kept, choosing starts to matter: the ten photos out of a thousand, the reading list, the order of a playlist.
 - sold today as: Playlists, boards, collections, albums, reading lists.
@@ -192,7 +253,7 @@ receive([["mutable://open/learn/<space>/shelves/favourites", bytes({ title, item
 read([shelf])  →  read(shelf.items)
 ```
 
-### 6. Maintain
+### 7. Maintain
 Change it, take it back, know when it expires.
 - people: Kept things need looking after: correcting, pruning, letting go. People also want to know what a service does with what they stop wanting.
 - sold today as: Edit history, trash and restore, retention settings, account deletion.
@@ -214,7 +275,7 @@ receive([["retract://open/learn/<space>/moments/<time>", bytes("taken back")]])
 status()
 ```
 
-### 7. Secure
+### 8. Secure
 Sign what you write so readers know it is yours.
 - people: Once it matters, people want to know that what they read is what was written, and by whom.
 - sold today as: Verified accounts, signed documents, end-to-end encrypted messengers.
@@ -241,7 +302,7 @@ read([note])  →  crypto.subtle.verify("Ed25519", signer, signature, body)
 receive([[note, bytes({ body: changed, signer, signature })]])  →  verify
 ```
 
-### 8. Back up
+### 9. Back up
 Keep a second copy elsewhere and prove it matches.
 - people: Then comes the fear of losing it. A second copy somewhere else, and some reason to believe the copy is good.
 - sold today as: Cloud backup, sync, export and import.
@@ -258,7 +319,7 @@ copyPrefix(here, node("<another node>"), "mutable://open/learn/<space>")   // li
 read(here, everything)  vs  read(node("<another node>"), everything)
 ```
 
-### 9. Access
+### 10. Access
 Reach it from another device or an assistant.
 - people: A thing kept is only useful if you can get at it: from the phone, from work, and now from the assistant you ask to look something up.
 - sold today as: Sync across devices, web access, integrations, and assistants with memory.
@@ -284,7 +345,7 @@ const [[, uris]] = await node.read(["mutable://open/learn/<space>/moments/?fn=ls
 const notes = (await node.read(uris)).map(([, p]) => fromBytes(p).text);
 ```
 
-### 10. Share
+### 11. Share
 Give someone a part without giving them all.
 - people: Sharing is access for someone else, and usually to a part: this album, not the camera roll.
 - sold today as: Share links, shared albums, collaborators, publishing.
@@ -306,7 +367,7 @@ httpPin("<node address>").read(["mutable://open/learn/<share id>/?fn=find&format
 receive(shared.map(takeBack))
 ```
 
-### 11. Monetize
+### 12. Monetize
 Let a node ask to be paid before it accepts.
 - people: At the top of the ladder, what someone made is worth paying for, and running a service is worth being paid for.
 - sold today as: Subscriptions, paywalls, storage plans, marketplaces.

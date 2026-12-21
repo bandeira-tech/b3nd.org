@@ -1,7 +1,9 @@
 // local-pin.js — a b3nd node that lives in this browser.
 //
-// No dependencies, no build step. It keeps outputs in localStorage and
-// answers the same four functions as a node reached over HTTP (./pin.js):
+// No build step and no b3nd package. One import: the search contract
+// (/search/core.js), used only when the node is mounted to answer searches.
+// It keeps outputs in localStorage and answers the same four functions as a
+// node reached over HTTP (./pin.js):
 //
 //   receive(outputs)          -> Promise<{accepted, error?}[]>   (this node's agreement: a null payload takes a URI back)
 //   read(locators)            -> Promise<[locator, payload][]>
@@ -27,6 +29,20 @@
 // What it does not serve, it refuses out loud instead of answering
 // differently: listings without format=uris, any other read parameter,
 // any other fn, and wildcards other than a final "/*" (ls) or "/**" (find).
+//
+// Search is one of those parameters unless the node is mounted with
+// `search`. A store keeps payloads it does not read, so it cannot say what a
+// record's text is; whoever mounts the node says so, as index declarations:
+//
+//   localPin({ namespace, search: { declarations, decoders, unnamed } })
+//
+// Then read also takes <template or listing>?search=<words>, answered by
+// reading every record under the locator's literal prefix (a scan; nothing
+// more is stored), and status() says so under details.search. The contract
+// is /search/core.js, a port of b3nd-save's search module, which is on a
+// branch and not released. Search answers come in code-point order of uri.
+
+import { isSearch, searchNode } from "../../search/core.js";
 
 const SERVES = {
   schema: ["entity:bytes"],
@@ -106,7 +122,25 @@ export function localPin(options = {}) {
     return rows.map(([uri]) => uri);
   };
 
+  /** Every stored output under a literal prefix, as [uri, bytes]. */
+  const rowsUnder = (scope) => {
+    const area = storage();
+    const rows = [];
+    for (let i = 0; i < area.length; i++) {
+      const key = area.key(i);
+      if (!key.startsWith(recordKey + scope)) continue;
+      const stored = area.getItem(key);
+      rows.push([key.slice(recordKey.length), fromBase64(stored.slice(stored.indexOf(" ") + 1))]);
+    }
+    return rows;
+  };
+
+  // The search side, when the node is mounted with one. A search that names
+  // no index and is passed on meets the store, which refuses it.
+  const search = options.search ? searchNode({ behind: null, ...options.search, records: rowsUnder }) : null;
+
   const answer = (locator) => {
+    if (search !== null && isSearch(locator)) return search.slot(locator);
     const q = locator.indexOf("?");
     let path = q < 0 ? locator : locator.slice(0, q);
     const params = new URLSearchParams(q < 0 ? "" : locator.slice(q + 1));
@@ -148,15 +182,18 @@ export function localPin(options = {}) {
     });
   };
 
+  // A node says what it serves. One that answers searches says that too.
+  const serves = search === null ? SERVES : { ...SERVES, details: search.details() };
+
   return {
     url: `localstorage:${namespace}`,
 
     async status() {
       try {
         if (typeof storage().length !== "number") throw new Error("no storage");
-        return { status: "healthy", ...SERVES };
+        return { status: "healthy", ...serves };
       } catch (e) {
-        return { status: "unhealthy", ...SERVES, message: String(e?.message ?? e) };
+        return { status: "unhealthy", ...serves, message: String(e?.message ?? e) };
       }
     },
 

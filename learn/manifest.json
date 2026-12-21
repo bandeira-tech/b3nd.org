@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-18",
+  "updated": "2026-12-21",
   "about": "What b3nd.org/learn is made of: the nodes, the rungs of the ladder, and how each is addressed. People read the pages; agents can read this file and learn.md, then call the nodes directly.",
   "naming": {
     "about": "A name belongs to a type of node, never to a lesson. Every lesson is one page and runs on whichever node the page's rig is connected to.",
@@ -33,11 +33,38 @@
       "name": "This browser",
       "runtime": "your browser tab",
       "store": "localStorage",
-      "implementation": "one file, no b3nd package",
+      "implementation": "two files, no b3nd package: the node, and the search contract it answers by",
       "source": "/learn/lib/local-pin.js",
       "addresses": [],
       "about": "A node that lives in the page you are reading. Nothing leaves your device. It exists to show that an application cannot tell a node in the tab from one across the network.",
       "limits": "What your browser allows a site to store, usually about 5 MB.",
+      "search": {
+        "about": "The page hands this node an index declaration when it mounts it: which of the lesson pages' records are found, which fields are their text and which is their time. The node answers ?search= by reading every record under the locator's prefix; it keeps no index. A search that names no index is answered under the one below.",
+        "declarations": [
+          {
+            "name": "learn.kept",
+            "version": 1,
+            "covers": [
+              "mutable://open/learn/{space}/moments/{id}",
+              "mutable://open/learn/{space}/notes/{id}",
+              "mutable://open/learn/{space}/cards/{id}",
+              "mutable://open/learn/{space}/log/{day}/{id}"
+            ],
+            "text": [
+              "/text",
+              "/title",
+              "/body",
+              "/what"
+            ],
+            "time": [
+              "/at"
+            ]
+          }
+        ],
+        "unnamed": {
+          "as": "learn.kept@1"
+        }
+      },
       "deploy": null,
       "conformance": null,
       "the": "this browser",
@@ -141,6 +168,17 @@
         "fns": [
           "ls"
         ]
+      }
+    },
+    {
+      "id": "find",
+      "title": "Find",
+      "line": "Find what you kept by asking for it.",
+      "needs": {
+        "schemes": [
+          "mutable"
+        ],
+        "search": true
       }
     },
     {

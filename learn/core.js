@@ -120,13 +120,21 @@ const patientFetch = (input, init = {}) =>
 export const pinAt = (address) => httpPin(address, { fetch: patientFetch });
 
 /**
+ * The node in this page, mounted as the manifest says. If its entry carries
+ * `search`, the page hands it those index declarations: a store cannot say
+ * what its records' text is, so whoever mounts the node does.
+ */
+export const homePin = (node) =>
+  localPin({ namespace: "b3nd-learn", search: node?.search ? { ...node.search, decoders: {} } : undefined });
+
+/**
  * Connect to a node and ask what it is. Answers
  * { node, pin, address, status, health, ms } where health is one of
  * healthy, unhealthy, unreachable, none (no address in the manifest yet).
  */
 export async function probe(node) {
   if (node.transport === "in-process") {
-    const pin = localPin({ namespace: "b3nd-learn" });
+    const pin = homePin(node);
     const started = performance.now();
     const status = await pin.status();
     return {
@@ -177,6 +185,13 @@ export function offers(status, scheme) {
 }
 
 /**
+ * Does the node answer `?search=`? A node that does says so in its status,
+ * as a line under details.search; a plain store says nothing and refuses
+ * the parameter.
+ */
+export const answersSearch = (status) => typeof status?.details?.search === "string";
+
+/**
  * Can this rung run on this node? Decided from the rung's needs in the
  * manifest and the node's own status(), never from a table kept by hand.
  */
@@ -198,6 +213,9 @@ export function compat(rung, probed) {
       return { ok: false, why: `it does not offer fn=${fn}`, need: `a node that offers fn=${fn}` };
     }
   }
+  if (needs.search && !answersSearch(status)) {
+    return { ok: false, why: "it does not offer ?search=", need: "a node that offers ?search=" };
+  }
   return { ok: true, why: "", need: "" };
 }
 
@@ -216,7 +234,12 @@ const sumRead = (results) => {
     if (payload instanceof Uint8Array) {
       payloads++;
       bytes += payload.length;
-    } else if (Array.isArray(payload)) parts.push(plural(payload.length, "uri"));
+    } else if (Array.isArray(payload)) {
+      // A paged answer ends in its cursor slot: [locator, { next }].
+      const slot = payload[payload.length - 1];
+      const paged = Array.isArray(slot) && slot[1] !== null && typeof slot[1] === "object" && "next" in slot[1];
+      parts.push(plural(payload.length - (paged ? 1 : 0), "uri") + (paged ? (slot[1].next ? ", more after" : ", the last page") : ""));
+    } else if (typeof payload?.refused?.code === "string") parts.push(`refused: ${payload.refused.code}`);
     else if (payload === null || payload === undefined) misses++;
     else parts.push(typeof payload === "number" ? `the number ${payload}` : "a value");
   }

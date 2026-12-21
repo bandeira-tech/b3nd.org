@@ -24,8 +24,7 @@
 //   rig.fresh()           a second client to the same node that shares nothing
 //   rig.tapped(probed)    any probed node, with its calls shown here too
 
-import { el, HEALTH_WORDS, kids, pinAt, plural, probe, spaceId, spaceIsShared, tap } from "./core.js";
-import { localPin } from "./lib/local-pin.js";
+import { el, HEALTH_WORDS, homePin, kids, pinAt, plural, probe, spaceId, spaceIsShared, tap } from "./core.js";
 
 const LAST = "b3nd-learn.rig"; // what the rig was last connected to
 const OWN = "b3nd-learn.own"; // the address the visitor gave
@@ -335,7 +334,7 @@ export function mountRig(root, manifest) {
         .filter((p) => p.health === "healthy" && !isHere(p.node.id, false))
         .sort((a, b) => Number(inPage(a.node)) - Number(inPage(b.node)))
         .map((p) => ({ meta: p.node, node: tap(p.pin, p.node.id, hear) })),
-    fresh: () => tap(here.address ? pinAt(here.address) : localPin({ namespace: "b3nd-learn" }), "newcomer", hear),
+    fresh: () => tap(here.address ? pinAt(here.address) : homePin(here.node), "newcomer", hear),
     tapped: (probed) => tap(probed.pin, probed.node.id, hear),
   };
 

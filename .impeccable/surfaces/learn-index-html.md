@@ -11,7 +11,7 @@ Scope: `learn/index.html` (the ladder and node profiles) and `learn/run/index.ht
 
 Audience and job: people and agents learning how b3nd can be used to build digital capabilities. They want to see a capability work on a real node and take away the calls that make it.
 
-Content: eleven rungs (capture, create, track, keep, curate, maintain, secure, back up, access, share, monetize), each a short document with steps that call a node; the nodes, each with a public profile; one manifest and one text file for agents.
+Content: twelve rungs (capture, create, track, keep, find, curate, maintain, secure, back up, access, share, monetize), each a short document with steps that call a node; the nodes, each with a public profile; one manifest and one text file for agents.
 
 Constraints: the site's existing visual world; no build step; every claim on the page is a call the reader can run; open nodes are bounded and say so.
 

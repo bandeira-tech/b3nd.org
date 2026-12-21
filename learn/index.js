@@ -141,6 +141,8 @@ function profile(probed) {
       ...row("address", address ?? (inPage(node) ? "none: it is in this page" : "not deployed yet"), true),
       ...row("behaviours", behaviours(probed)),
       ...row("observe", status ? ((status.resources?.observe ?? []).length ? "serves it" : "does not serve it") : null),
+      // In the node's own words when it answers searches; a plain store says nothing.
+      ...row("search", status ? (typeof status.details?.search === "string" ? status.details.search : "does not answer ?search=") : null),
       ...row("limits", limits ? Object.entries(limits).map(([k, v]) => `${k} ${v}`).join(" · ") : node.limits, Boolean(limits)),
       ...row("checked", node.conformance ?? "The conformance runner has not been run against this address yet."),
       el("dt", { text: "measured" }),

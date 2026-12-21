@@ -78,6 +78,7 @@ const why = el(
   el("dd", { text: doc.sold }),
   el("dt", { text: "on b3nd" }),
   el("dd", { text: doc.how }),
+  ...(doc.more ? [el("dt", { text: "more" }), el("dd", {}, el("a", { href: doc.more.href, text: doc.more.text }))] : []),
 );
 
 // What a step shows before it runs depends on the node (its code, whether

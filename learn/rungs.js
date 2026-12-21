@@ -16,10 +16,14 @@
 //   ctx.fresh()   a second client to the same node that shares nothing
 //
 // and answers { ok, summary, rows?: [[label, value]], show?: Node }.
+//
+// A rung may also carry `more: { href, text }`: where its subject is written
+// up at length.
 
 import { baseOf, el, freshId, fromBytes, hex, lessonUrl, plural, sameBytes, shortHash, stamp, toBytes, today } from "./core.js";
 import { copyPrefix } from "./lib/move.js";
 import { matcher, plan } from "./lib/template.js";
+import { isSearchRefusal } from "../search/core.js";
 
 const utf8 = new TextEncoder();
 const text = (bytes) => new TextDecoder().decode(bytes);
@@ -45,6 +49,53 @@ async function aMoment(ctx) {
   await ctx.node.receive([[uri, toBytes({ text: "Coffee with Ana at the corner place", at: new Date().toISOString() })]]);
   ctx.memo.moment = uri;
   return uri;
+}
+
+// Four sample notes to look through. Each carries its own time, days back
+// from today, so "recent" has something to go by.
+const FIND_NOTES = [
+  ["1", "Dentist on Tuesday at nine", 3],
+  ["2", "Call José about the roof gutter", 2],
+  ["3", "Roof repair quote: three options", 1],
+  ["4", "Rooftop dinner on Friday, bring bread", 0],
+];
+const findNotes = (ctx) =>
+  FIND_NOTES.map(([id, said, days]) => [
+    `${B(ctx)}/notes/${id}`,
+    toBytes({ text: said, at: `${today(days)}T09:00:00.000Z`, sample: true }),
+  ]);
+
+/** The sample notes, written if the first of them is not there. */
+async function someNotes(ctx) {
+  const [[, held]] = await ctx.node.read([`${B(ctx)}/notes/1`]);
+  if (!(held instanceof Uint8Array)) await ctx.node.receive(findNotes(ctx));
+}
+
+/** A read whose refusal comes back in the node's own words instead of thrown. */
+async function asking(node, locators) {
+  try {
+    return { slots: await node.read(locators) };
+  } catch (error) {
+    return { refused: String(error?.message ?? error) };
+  }
+}
+
+/** A search slot, said briefly: how many it found, or why it was refused. */
+const slotSays = (payload) =>
+  Array.isArray(payload)
+    ? `answered: ${plural(payload.length, "uri")}`
+    : isSearchRefusal(payload)
+    ? `refused: ${payload.refused.code}`
+    : "something this step did not expect";
+
+/** An index the node does not serve: the version after one it does. */
+function unservedIndex(ctx) {
+  const served = ctx.status.details?.indexes ?? [];
+  const [name, version] = (served[0] ?? "").split("@");
+  if (!name || !/^\d+$/.test(version ?? "")) return null;
+  let next = Number(version) + 1;
+  while (served.includes(`${name}@${next}`)) next++;
+  return `${name}@${next}`;
 }
 
 /**
@@ -305,6 +356,142 @@ export const RUNGS = {
             ok: true,
             summary: `${from.length === 1 ? "1 card points" : `${from.length} cards point`} at it. The node did no searching: the address was the index.`,
             rows: from.map((u) => ["", short(u)]),
+          };
+        },
+      },
+    ],
+  },
+
+  find: {
+    people: "Once enough is kept, nobody remembers where they put it. People stop browsing and start asking: a word from the note, half a name.",
+    sold: "Search boxes, command bars, desktop search, and the search engines companies run beside their databases.",
+    how: "A search is a read with words in the address; there is no search endpoint and no query language. A record is found when every word asked starts one of its words, case and accents aside. The application says which fields are a record's text, in a declaration the node is given. A node that does not answer searches refuses the words; it never hands back everything.",
+    more: { href: "/search/", text: "Search in b3nd: the contract, who owns what, and what was measured" },
+    steps: [
+      {
+        id: "notes",
+        title: "Write four notes to look through",
+        code: (ctx) => `receive([["${B(ctx)}/notes/1", bytes({ text, at })], … three more])`,
+        async run(ctx) {
+          const outputs = findNotes(ctx);
+          const results = await ctx.node.receive(outputs);
+          return {
+            ...answer(results, "Four sample notes, each with its text and its own time. Nothing else was written: no index, no copy."),
+            rows: outputs.map(([uri, bytes]) => [short(uri), fromBytes(bytes).text]),
+          };
+        },
+      },
+      {
+        id: "words",
+        title: "Find a note by the start of two words",
+        field: { label: "Search", value: "jose roo" },
+        code: (ctx) => `read(["${B(ctx)}/notes/{id}?search=<words>"])  →  read(uris)`,
+        async run(ctx) {
+          await someNotes(ctx);
+          const asked = await asking(ctx.node, [`${B(ctx)}/notes/{id}?search=${encodeURIComponent(ctx.value)}`]);
+          if (asked.refused) return { ok: false, summary: "Refused, in the node's words:", rows: [["the node said", asked.refused]] };
+          const [[, uris]] = asked.slots;
+          if (!Array.isArray(uris)) return { ok: false, summary: `The search was ${slotSays(uris)}.`, rows: [["the node said", uris?.refused?.message ?? ""]] };
+          const found = uris.length ? await ctx.node.read(uris) : [];
+          return {
+            ok: true,
+            summary: uris.length
+              ? `${plural(uris.length, "note")} found. Every word you typed starts a word of it; case and accents do not count. The answer was addresses, and a second read fetched them.`
+              : "Nothing found. That is an answer, an empty list, not an error.",
+            rows: found.map(([uri, payload]) => [short(uri), fromBytes(payload)?.text ?? ""]),
+          };
+        },
+      },
+      {
+        id: "pages",
+        title: "Take the answer a page at a time",
+        code: (ctx) => `read(["${B(ctx)}/**?fn=find&search=roof&limit=2&format=uris"])  →  read([the locator in its last slot])`,
+        async run(ctx) {
+          await someNotes(ctx);
+          const pages = [];
+          let ask = `${B(ctx)}/**?fn=find&search=roof&limit=2&format=uris`;
+          while (ask !== null && pages.length < 12) {
+            const asked = await asking(ctx.node, [ask]);
+            if (asked.refused) return { ok: false, summary: "Refused, in the node's words:", rows: [["the node said", asked.refused]] };
+            const [[, page]] = asked.slots;
+            const slot = Array.isArray(page) ? page[page.length - 1] : null;
+            if (!Array.isArray(slot) || typeof slot[0] !== "string") {
+              return { ok: false, summary: `The search was ${slotSays(page)}, with no slot to go on from.` };
+            }
+            pages.push(page.slice(0, -1));
+            ask = slot[1]?.next ? slot[0] : null;
+          }
+          const total = pages.reduce((n, page) => n + page.length, 0);
+          return {
+            ok: total > 0,
+            summary: `${total} found in everything you kept, over ${plural(pages.length, "page")} of at most 2, in address order. Each page ended in a slot holding the locator of the next; the last slot said there is none.`,
+            rows: pages.map((page, i) => [`page ${i + 1}`, page.map(short).join(", ") || "empty"]),
+          };
+        },
+      },
+      {
+        id: "order",
+        title: "Ask for the same notes in another order",
+        code: (ctx) =>
+          `read(["${B(ctx)}/notes/{id}?search=roof",\n      "${B(ctx)}/notes/{id}?search=roof&x-order=relevance",\n      "${B(ctx)}/notes/{id}?search=roof&x-order=recent"])`,
+        async run(ctx) {
+          await someNotes(ctx);
+          const base = `${B(ctx)}/notes/{id}?search=roof`;
+          const asked = await asking(ctx.node, [base, `${base}&x-order=relevance`, `${base}&x-order=recent`]);
+          if (asked.refused) {
+            return { ok: false, summary: "This node does not answer those orders. Address order is the floor every node gives; the others are for a node to offer.", rows: [["the node said", asked.refused]] };
+          }
+          const [floor, relevance, recent] = asked.slots.map(([, payload]) => payload);
+          const said = (payload) => Array.isArray(payload) ? payload.map(short).join(", ") || "none" : slotSays(payload);
+          const set = (payload) => Array.isArray(payload) ? [...payload].sort().join(" ") : null;
+          const same = set(floor) !== null && set(floor) === set(relevance) && set(floor) === set(recent);
+          return {
+            ok: same,
+            summary: same
+              ? "One read, three answers, the same notes in each. An order changes which comes first, never which come back. Relevance puts a note that says the word whole before one that only starts with it, and a shorter note first; recent goes by each note's own time."
+              : "The three answers do not hold the same notes, which should not happen.",
+            rows: [["address order", said(floor)], ["x-order=relevance", said(relevance)], ["x-order=recent", said(recent)]],
+          };
+        },
+      },
+      {
+        id: "refusal",
+        title: "Ask for what it cannot answer",
+        code: (ctx) => {
+          const index = unservedIndex(ctx);
+          const base = `${B(ctx)}/notes/{id}?search=`;
+          return (index ? `read(["${base}roof",\n      "${base}roof&x-search.index=${index}"])\n` : "") + `read(["${base}"])`;
+        },
+        async run(ctx) {
+          await someNotes(ctx);
+          const base = `${B(ctx)}/notes/{id}?search=`;
+          const index = unservedIndex(ctx);
+          const rows = [];
+          let partly = null;
+          if (index) {
+            const first = await asking(ctx.node, [`${base}roof`, `${base}roof&x-search.index=${index}`]);
+            if (first.refused) rows.push(["the first read", first.refused]);
+            else {
+              const [[, served], [, unserved]] = first.slots;
+              rows.push(["slot 1", slotSays(served)], ["slot 2", slotSays(unserved)]);
+              if (isSearchRefusal(unserved)) rows.push(["the node said", unserved.refused.message]);
+            }
+            partly = !first.refused && Array.isArray(first.slots[0][1]) && isSearchRefusal(first.slots[1][1]);
+          }
+          const second = await asking(ctx.node, [base]);
+          rows.push(["no words", second.refused ?? "answered, which this step did not expect"]);
+          const whole = Boolean(second.refused);
+          return {
+            ok: whole && partly !== false,
+            summary: !whole
+              ? "A search with no words was answered. The contract says it is refused."
+              : partly
+              ? "The first read came back partly answered: the search naming an index this node does not serve holds a refusal in its own slot, and the other slot holds its answer. The second was refused whole: a search with no words is outside the contract, and that is the caller's to fix."
+              : partly === null
+              ? "Refused whole: a search with no words is outside the contract. No words is not a request to list everything."
+              : "The search with no words was refused whole, as the contract says. The read naming an unserved index did not come back partly answered.",
+            rows,
+            show: el("p", {}, "How a refusal travels, who owns what, and what was measured: ", el("a", { href: "/search/", text: "search in b3nd" }), "."),
           };
         },
       },

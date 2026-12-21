@@ -23,7 +23,17 @@ const ctx = {
   address: "<node address>",
   meta: { id: "<node>", transport: "http", name: "node" },
   ref: "<node>",
-  status: { details: { templates: {}, retract: { scheme: "retract" } }, resources: { receive: ["**"] } },
+  status: {
+    details: {
+      templates: {},
+      retract: { scheme: "retract" },
+      // The indexes a node in the manifest serves, so a step can name one.
+      indexes: manifest.nodes.flatMap((n: { search?: { declarations: { name: string; version: number }[] } }) =>
+        (n.search?.declarations ?? []).map((d) => `${d.name}@${d.version}`)
+      ),
+    },
+    resources: { receive: ["**"] },
+  },
   others: [{ meta: { id: "<another node>", name: "another node" } }],
   serves: () => true,
 };
@@ -41,6 +51,7 @@ say(
   "```\nreceive(outputs)          -> one { accepted, error? } per output\nread(locators)            -> one [locator, payload] per locator\nobserve(locators, signal) -> a stream of batches of URIs that changed\nstatus()                  -> what the node is and what it serves\n```",
   "An output is `[uri, payload]`. Payloads are bytes; an application that speaks JSON encodes once at its own edge. A miss on `read` is a payload of `null`, not an error. There is no delete: removal is an agreement between a caller and a node, sent through `receive`.",
   "Listing is a locator: `<prefix>/?fn=ls&format=uris` (direct children) or `?fn=find&format=uris` (everything under the prefix).",
+  "A search is a locator too, on a node that says in its status that it answers one: `<template or listing>?search=<words>&limit=N`. A node that does not refuses the parameter. The architecture is at https://b3nd.org/search/ (text form: https://b3nd.org/search/search.md); it is on branches of the b3nd packages and not released.",
 );
 say(
   "## Where things live",
@@ -56,8 +67,12 @@ for (const node of manifest.nodes) {
     node.about,
     `- address: ${node.addresses[0] ?? "none; it runs in the page"}\n- payloads: ${node.payloads}\n- runs on: ${node.runtime}\n- stores in: ${node.store}\n- built from: ${node.implementation}\n- source: ${node.source}` +
       (node.deploy ? `\n- deploy your own: ${node.deploy}` : "") +
-      `\n- limits: ${node.limits}`,
+      `\n- limits: ${node.limits}` +
+      (node.search ? `\n- search: ${node.search.about}` : ""),
   );
+  for (const declaration of node.search?.declarations ?? []) {
+    say("```json\n" + JSON.stringify(declaration, null, 2) + "\n```");
+  }
 }
 say(
   "## A first program",
@@ -69,12 +84,14 @@ manifest.rungs.forEach((rung: { id: string; title: string; line: string; needs: 
   const needs = [
     ...((rung.needs.schemes as string[] | undefined) ?? []).map((s) => `\`${s}://\``),
     ...((rung.needs.fns as string[] | undefined) ?? []).map((f) => `\`fn=${f}\``),
+    ...(rung.needs.search ? ["`?search=`"] : []),
     ...(rung.needs.network ? ["a node reached over the network"] : []),
   ];
   say(
     `### ${i + 1}. ${rung.title}`,
     rung.line,
-    `- people: ${doc.people}\n- sold today as: ${doc.sold}\n- on b3nd: ${doc.how}\n- a node must offer: ${needs.join(", ")}`,
+    `- people: ${doc.people}\n- sold today as: ${doc.sold}\n- on b3nd: ${doc.how}\n- a node must offer: ${needs.join(", ")}` +
+      (doc.more ? `\n- more: https://b3nd.org${doc.more.href} (${doc.more.text})` : ""),
   );
   doc.steps.forEach((step: { title: string; code: (c: unknown) => string }, j: number) => {
     say(`${j + 1}. ${step.title}`, "```\n" + step.code(ctx) + "\n```");

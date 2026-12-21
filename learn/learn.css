@@ -127,8 +127,9 @@ textarea{padding:10px 14px;line-height:1.5;resize:vertical;min-height:92px;font-
 .start-mark{font:500 11px/1 var(--mono);color:var(--accent);white-space:nowrap}
 .row.start .n{color:var(--accent)}
 
-/* When there is room, the ladder stands up: the first rung is at the bottom. */
-@media (min-width:900px) and (min-height:860px){
+/* When there is room, the ladder stands up: the first rung is at the bottom.
+   Room is twelve rows of 51px under the intro; a shorter window reads down. */
+@media (min-width:900px) and (min-height:912px){
   .ladder > .row{order:calc(-1 * var(--i))}
 }
 
@@ -236,7 +237,7 @@ pre.code{padding:16px 18px;background:var(--panel);border-radius:10px;overflow:a
 .why{margin-top:28px;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px 22px;max-width:74ch}
 .why dt{font:12px/1.9 var(--mono);color:var(--ink-mute)}
 .why dd{color:var(--ink-dim)}
-.why dd:last-of-type{color:var(--ink)}
+.why dd:nth-of-type(3){color:var(--ink)}
 .steps{margin-top:36px;display:grid;gap:0;border-top:1px solid var(--rule-2);counter-reset:step}
 .step{padding:22px 0 24px 44px;border-bottom:1px solid var(--rule);position:relative;counter-increment:step}
 .step::before{content:counter(step);position:absolute;left:0;top:24px;width:26px;height:26px;border-radius:50%;border:1px solid var(--rule-2);display:grid;place-items:center;font:500 12px/1 var(--mono);color:var(--ink-dim)}
